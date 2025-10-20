@@ -5,28 +5,38 @@ import random, csv
 def gen_orders(out_dir: Path, start: datetime, days: int, rows_per_day: int):
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    # 預設的優惠券代碼池
-    coupons = ["SAVE10", "FREESHIP", "DISCOUNT20", "WELCOME5", None]
+    stores = list("ABCDEF")
+    sources = ["APP", "Web", "POS"]
 
     for d in range(days):
         day = start + timedelta(days=d)
         f = out_dir / f"orders_{day.strftime('%Y-%m-%d')}.csv"
-        with open(f, "w", newline="") as fp:
+        with open(f, "w", newline="", encoding="utf-8") as fp:
             w = csv.writer(fp)
-            w.writerow(["order_id","user_id","ts","item_id","category","qty","price","city","source","coupon_code"])
+            w.writerow(["order_id", "store_id", "user_id", "qty", "price", "ts", "dt", "source"])
+
             for i in range(rows_per_day):
-                oid = f"{day.strftime('%Y%m%d')}-{i:05d}"
-                uid = random.randint(1, 200)
-                ts  = day + timedelta(seconds=random.randint(0, 86400-1))
-                item = random.randint(100, 150)
-                cat  = random.choice(["snack","drink","daily","fresh"])
-                qty  = random.randint(1, 5)
-                price= random.choice([29.0, 35.0, 59.0, 79.0, 120.0])
-                city = random.choice(["Taipei","Taichung","Tainan","Kaohsiung"])
-                src  = random.choice(["app","web","store"])
-                coupon = random.choice(coupons)
-                w.writerow([oid, uid, ts.isoformat(), item, cat, qty, price, city, src, coupon])
+                # 每天從 00001 開始
+                oid = f"{day.strftime('%Y%m%d')}_{(i + 1):05d}"
+
+                store_id = random.choice(stores)
+                user_id = random.randint(1, 5000)
+
+                # 08:00:00 到 17:59:59（含）的任意秒，共 10 小時
+                start_seconds = 8 * 3600
+                span_seconds = (18 - 8) * 3600  # 10 小時 = 36000 秒
+                ts = day + timedelta(seconds=start_seconds + random.randint(0, span_seconds - 1))
+
+                # 數量與價格可依需要調整分佈
+                qty = random.randint(1, 5)
+                price = random.choice([29.0, 35.0, 59.0, 79.0, 120.0])
+
+                dt_str = ts.date().isoformat()
+                src = random.choice(sources)
+
+                w.writerow([oid, store_id, user_id, qty, price, ts.isoformat(), dt_str, src])
 
 if __name__ == "__main__":
-    start = datetime(2025, 7, 7)
-    gen_orders(Path(__file__).parents[1] / "data" / "raw" / "orders", start, 3, 500)
+    start = datetime(2025, 10, 16)
+    out_dir = Path(__file__).parents[1] / "data" / "raw" / "orders"
+    gen_orders(out_dir, start, days=3, rows_per_day=500)
