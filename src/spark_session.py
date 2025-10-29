@@ -1,7 +1,8 @@
 from pyspark.sql import SparkSession
 from delta import configure_spark_with_delta_pip
+from contextlib import contextmanager
 
-def get_spark(app_name: str = "lakehouse_demo", shuffle_partitions: int = 4):
+def get_spark(app_name: str = "lakehouse_pipeline", shuffle_partitions: int = 4):
     builder = (
         SparkSession.builder.appName(app_name)
         .master("local[*]")
@@ -14,8 +15,26 @@ def get_spark(app_name: str = "lakehouse_demo", shuffle_partitions: int = 4):
         .config("spark.sql.shuffle.partitions", str(shuffle_partitions))
         # Spark History記錄在本地端
         .config("spark.eventLog.enabled", "true")
-        .config("spark.eventLog.dir", "file:///C:/Users/Ben/Documents/Ben/Coding/DE_Practice/lakehouse/spark-events")
+        .config("spark.eventLog.dir", "file:///C:/Users/Ben/Documents/Ben/Coding/DE_Practice/member_purchase_analysis/spark-events")
     )
     spark = configure_spark_with_delta_pip(builder).getOrCreate()
     spark.sparkContext.setLogLevel("WARN")
     return spark
+
+@contextmanager
+def job_group(spark: SparkSession, group_id: str, description: str):
+    """
+    在 Spark UI 的 Jobs / Stages 顯示自訂群組與描述。
+    - group_id：你自訂的識別字串（可用 pipeline:step 形式）
+    - description：清楚描述這批 Job 在做什麼
+    """
+    sc = spark.sparkContext
+    # 設定 Job 群組與描述
+    sc.setJobGroup(group_id, description)
+    sc.setJobDescription(description)
+    try:
+        yield
+    finally:
+        # 清除，避免影響後續其他步驟
+        sc.setJobGroup(None, None)
+        sc.setJobDescription(None)
