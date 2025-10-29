@@ -1,6 +1,7 @@
 from pyspark.sql import SparkSession
 from delta import configure_spark_with_delta_pip
 from contextlib import contextmanager
+import os
 
 def get_spark(app_name: str = "lakehouse_pipeline", shuffle_partitions: int = 4):
     builder = (
@@ -29,8 +30,11 @@ def job_group(spark: SparkSession, group_id: str, description: str):
     - description：清楚描述這批 Job 在做什麼
     """
     sc = spark.sparkContext
+    run_id = os.getenv("RUN_ID", "unknown_run")  # 從環境變數或 pipeline 傳入
+    job_name = f"{run_id}:{group_id}"
+    
     # 設定 Job 群組與描述
-    sc.setJobGroup(group_id, description)
+    sc.setJobGroup(job_name, description)
     sc.setJobDescription(description)
     try:
         yield
