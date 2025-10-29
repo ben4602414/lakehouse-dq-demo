@@ -3,5 +3,6 @@
 __pycache__/
 *.pyc
 data/
+logs/
 checkpoints/
 spark-events/

@@ -1,69 +1,106 @@
 from pathlib import Path
 import json
+import os
 from pyspark.sql.types import StructType
 from pyspark.sql.functions import to_timestamp, to_date
-from src.spark_session import get_spark, job_group    # ✅ 引用共用 SparkSession
+from src.spark_session import get_spark, job_group
 from src.utils.run_id import generate_run_id
-import os
+from src.utils.logger import get_logger
 
 # --------------------------------------------------------
-# 1️⃣ 初始化 Spark
+# 1️⃣ 初始化 Logger
+# --------------------------------------------------------
+logger = get_logger(__name__, log_filename="bronze_orders.log")
+
+# --------------------------------------------------------
+# 2️⃣ 初始化 Spark
 # --------------------------------------------------------
 pipeline_name = "bronze_orders"
 run_id = generate_run_id(pipeline_name)
-os.environ["RUN_ID"] = run_id  # ✅ 設定全域環境變數供 job_group 使用
+os.environ["RUN_ID"] = run_id
+
+logger.info(f"Pipeline Start: {pipeline_name}, run_id={run_id}")
 
 spark = get_spark(app_name="pipeline:bronze:orders")
 app_id = spark.sparkContext.applicationId
-print(f"[INFO]Spark app_id={app_id}, run_id={run_id}")
+logger.info(f"Spark initialized | app_id={app_id}")
 
 # --------------------------------------------------------
-# 2️⃣ 路徑設定
+# 3️⃣ 路徑設定
 # --------------------------------------------------------
-root = Path(__file__).resolve().parents[3]  # 指到 lakehouse_demo 根目錄
+root = Path(__file__).resolve().parents[3]
 schema_path = root / "conf" / "schemas" / "bronze" / "orders.json"
 raw_dir = root / "data" / "raw" / "orders"
 bronze_dir = root / "data" / "bronze" / "orders"
+logger.info(f"Paths configured | schema_path={schema_path}, raw_dir={raw_dir}, bronze_dir={bronze_dir}")
 
 # --------------------------------------------------------
-# 3️⃣ 載入 Schema
+# 4️⃣ 載入 Schema
 # --------------------------------------------------------
-with open(schema_path, "r", encoding="utf-8") as f:
-    schema_dict = json.load(f)
-schema = StructType.fromJson(schema_dict)
+try:
+    with open(schema_path, "r", encoding="utf-8") as f:
+        schema_dict = json.load(f)
+    schema = StructType.fromJson(schema_dict)
+    logger.info(f"Schema loaded successfully from {schema_path}")
+except Exception as e:
+    logger.exception(f"Failed to load schema: {e}")
+    raise
 
 # --------------------------------------------------------
-# 4️⃣ 讀取 Raw CSV 並套用 Schema
+# 5️⃣ 讀取 Raw CSV 並套用 Schema
 # --------------------------------------------------------
 with job_group(spark, "read_raw", "Read raw CSV with schema (orders)"):
-    df = (
-        spark.read
-        .option("header", True)
-        .schema(schema)
-        .csv(str(raw_dir))
-    )
+    try:
+        logger.info(f"Reading raw CSV from {raw_dir}")
+        df = (
+            spark.read
+            .option("header", True)
+            .schema(schema)
+            .csv(str(raw_dir))
+        )
+        row_count = df.count()
+        logger.info(f"Raw data loaded successfully with {row_count} rows")
+    except Exception as e:
+        logger.exception(f"Failed to read raw data: {e}")
+        raise
 
 # --------------------------------------------------------
-# 5️⃣ 清理與轉換
+# 6️⃣ 清理與轉換
 # --------------------------------------------------------
 with job_group(spark, "transform", "Cast ts→timestamp, derive dt"):
-    df = (
-        df.withColumn("ts", to_timestamp("ts"))
-          .withColumn("dt", to_date("ts"))
-    )
+    try:
+        logger.info("Transforming dataframe: casting ts → timestamp, adding dt")
+        df = (
+            df.withColumn("ts", to_timestamp("ts"))
+              .withColumn("dt", to_date("ts"))
+        )
+        logger.info("Data transformation complete")
+    except Exception as e:
+        logger.exception(f"Transformation failed: {e}")
+        raise
 
 # --------------------------------------------------------
-# 6️⃣ 寫入 Bronze 層（Delta 格式）
+# 7️⃣ 寫入 Bronze 層（Delta 格式）
 # --------------------------------------------------------
 with job_group(spark, "write_delta", "Write Delta partitioned by dt"):
-    (df.write
-       .format("delta")
-       .mode("append")
-       .option("mergeSchema", "true")
-       .partitionBy("dt")
-       .save(str(bronze_dir))
-    )
-    df.unpersist()
+    try:
+        logger.info(f"Writing to Delta path: {bronze_dir}")
+        (df.write
+           .format("delta")
+           .mode("append")
+           .option("mergeSchema", "true")
+           .partitionBy("dt")
+           .save(str(bronze_dir))
+        )
+        df.unpersist()
+        logger.info(f"✅ Bronze layer written successfully to {bronze_dir}")
+    except Exception as e:
+        logger.exception(f"Failed to write to Bronze layer: {e}")
+        raise
 
-print(f"✅ Bronze 層寫入完成：{bronze_dir}")
+# --------------------------------------------------------
+# ✅ 結束
+# --------------------------------------------------------
+logger.info(f"Pipeline finished successfully | run_id={run_id}, app_id={app_id}")
 spark.stop()
+logger.info("Spark session stopped")
