@@ -33,7 +33,7 @@ def gen_orders(out_dir: Path, start: datetime, days: int, rows_per_day: int):
 
                 src = random.choice(sources)
 
-                w.writerow([oid, store_id, user_id, qty, price, ts.isoformat(), dt_str, src])
+                w.writerow([oid, store_id, user_id, qty, price, ts.isoformat(), src])
 
 if __name__ == "__main__":
     start = datetime(2025, 10, 16)
