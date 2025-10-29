@@ -1,0 +1,9 @@
+{
+  "fields": [
+    {"name": "coupon_id", "type": "string", "nullable": true, "metadata": {}},
+    {"name": "value", "type": "string", "nullable": true, "metadata": {}},
+    {"name": "type", "type": "string", "nullable": true, "metadata": {}},
+    {"name": "user_id", "type": "string", "nullable": true, "metadata": {}}
+  ],
+  "type": "struct"
+}
