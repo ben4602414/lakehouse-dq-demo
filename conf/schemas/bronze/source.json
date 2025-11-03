@@ -1,0 +1,7 @@
+{
+  "fields": [
+    {"name": "source", "type": "string", "nullable": true, "metadata": {}},
+    {"name": "source_description", "type": "string", "nullable": true, "metadata": {}}
+  ],
+  "type": "struct"
+}

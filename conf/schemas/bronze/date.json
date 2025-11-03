@@ -1,0 +1,9 @@
+{
+  "fields": [
+    {"name": "date", "type": "string", "nullable": true, "metadata": {}},
+    {"name": "weekday", "type": "string", "nullable": true, "metadata": {}},
+    {"name": "is_holiday", "type": "string", "nullable": true, "metadata": {}},
+    {"name": "remark", "type": "string", "nullable": true, "metadata": {}}
+  ],
+  "type": "struct"
+}

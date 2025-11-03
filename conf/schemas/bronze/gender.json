@@ -1,0 +1,7 @@
+{
+  "fields": [
+    {"name": "gender", "type": "string", "nullable": true, "metadata": {}},
+    {"name": "gender_name", "type": "string", "nullable": true, "metadata": {}}
+  ],
+  "type": "struct"
+}
