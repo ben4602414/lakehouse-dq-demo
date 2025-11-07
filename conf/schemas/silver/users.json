@@ -1,0 +1,12 @@
+{
+  "schema_name": "users",
+  "schema_version": "1.0.0",
+  "layer": "silver",
+  "fields": [
+    {"name": "user_id", "type": "string", "nullable": true, "metadata": {}},
+    {"name": "city", "type": "string", "nullable": true, "metadata": {}},
+    {"name": "channel", "type": "string", "nullable": true, "metadata": {}},
+    {"name": "gender", "type": "string", "nullable": true, "metadata": {}}
+  ],
+  "type": "struct"
+}

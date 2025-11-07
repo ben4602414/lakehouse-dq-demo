@@ -1,0 +1,16 @@
+{
+  "schema_name": "date",
+  "schema_version": "1.0.0",
+  "layer": "silver",
+  "fields": [
+    {"name": "date", "type": "string", "nullable": true, "metadata": {}},
+    {"name": "weekday", "type": "string", "nullable": true, "metadata": {}},
+    {"name": "is_holiday", "type": "string", "nullable": true, "metadata": {}},
+    {"name": "remark", "type": "string", "nullable": true, "metadata": {}},
+    {"name": "dt", "type": "date", "nullable": true, "metadata": {}},
+    {"name": "year", "type": "integer", "nullable": true, "metadata": {}},
+    {"name": "month", "type": "integer", "nullable": true, "metadata": {}},
+    {"name": "day", "type": "integer", "nullable": true, "metadata": {}}
+  ],
+  "type": "struct"
+}
