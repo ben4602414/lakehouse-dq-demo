@@ -1,4 +1,6 @@
 {
+  "schema_name": "channel",
+  "schema_version": "1.0.0",
   "fields": [
     {"name": "channel", "type": "string", "nullable": true, "metadata": {}},
     {"name": "channel_description", "type": "string", "nullable": true, "metadata": {}}

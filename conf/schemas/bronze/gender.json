@@ -1,4 +1,6 @@
 {
+  "schema_name": "gender",
+  "schema_version": "1.0.0",
   "fields": [
     {"name": "gender", "type": "string", "nullable": true, "metadata": {}},
     {"name": "gender_name", "type": "string", "nullable": true, "metadata": {}}

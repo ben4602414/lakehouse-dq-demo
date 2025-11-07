@@ -1,4 +1,6 @@
 {
+  "schema_name": "orders",
+  "schema_version": "1.0.0",
   "fields": [
     {"name": "order_id", "type": "string", "nullable": true, "metadata": {}},
     {"name": "store_id", "type": "string", "nullable": true, "metadata": {}},
