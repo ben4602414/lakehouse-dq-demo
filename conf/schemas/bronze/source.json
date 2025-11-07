@@ -1,6 +1,7 @@
 {
   "schema_name": "source",
   "schema_version": "1.0.0",
+  "layer": "bronze",
   "fields": [
     {"name": "source", "type": "string", "nullable": true, "metadata": {}},
     {"name": "source_description", "type": "string", "nullable": true, "metadata": {}}

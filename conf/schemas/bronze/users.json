@@ -1,6 +1,7 @@
 {
   "schema_name": "users",
   "schema_version": "1.0.0",
+  "layer": "bronze",
   "fields": [
     {"name": "user_id", "type": "string", "nullable": true, "metadata": {}},
     {"name": "city", "type": "string", "nullable": true, "metadata": {}},

@@ -1,6 +1,7 @@
 {
   "schema_name": "date",
   "schema_version": "1.0.0",
+  "layer": "bronze",
   "fields": [
     {"name": "date", "type": "string", "nullable": true, "metadata": {}},
     {"name": "weekday", "type": "string", "nullable": true, "metadata": {}},

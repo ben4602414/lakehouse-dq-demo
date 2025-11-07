@@ -1,6 +1,7 @@
 {
   "schema_name": "coupons",
   "schema_version": "1.0.0",
+  "layer": "bronze",
   "fields": [
     {"name": "coupon_id", "type": "string", "nullable": true, "metadata": {}},
     {"name": "value", "type": "string", "nullable": true, "metadata": {}},
