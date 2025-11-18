@@ -1,0 +1,164 @@
+# utils/validate_dim.py
+from pyspark.sql import functions as f
+
+def _make_map_lit(mapping: dict):
+    """把 Python dict 轉成 Spark map literal。"""
+    return f.create_map([f.lit(x) for kv in mapping.items() for x in kv])
+
+def validate_dim(
+    df,
+    rules: dict,
+    mappings: dict | None = None,
+    keep_cols: list[str] | None = None,
+    run_id: str | None = None,
+):
+    """
+    通用維度/代碼表驗證小工具。
+
+    參數
+    ----
+    df : DataFrame
+        bronze 層讀進來的 DataFrame（任何欄位數量皆可）
+    rules : dict
+        宣告式規則：
+        {
+          "primary_key": ["gender"],          # or ["code","subcode"]
+          "not_null": ["gender","gender_name"],
+          "allowed_in": { "gender": ["F","M"] },
+          "length_between": { "gender": [1,1], "gender_name": [1,10] },
+          "trim": ["gender","gender_name"],   # 要求修剪後等於自身（否則記為 whitespace_issue）
+          "upper": ["gender"],                # 轉大寫
+          "deduplicate_on": ["gender"],       # 良品去重鍵（預設用 primary_key）
+          # 進階：自定義條件（expr 為 boolean；expr=false 時記 error_code）
+          "custom": [
+              {"expr": "gender_name_expected IS NULL AND gender IS NOT NULL",
+               "error_code": "missing_mapping"}
+          ]
+        }
+    mappings : dict | None
+        對照規則，用來做欄位一致性檢查與產生 *_expected 欄位
+        例：
+        {
+          "gender": {
+              "target_col": "gender_name",
+              "map": {"F": "女", "M": "男"}
+          },
+          # 也可加多個 mapping：
+          # "city_code": {"target_col": "city_name", "map": {...}}
+        }
+    keep_cols : list[str] | None
+        要在輸出保留的其他欄位（例如 source, ingested_at_raw 等）
+    run_id : str | None
+        寫入審計欄位；不提供則不產生 run_id 欄位
+
+    回傳
+    ----
+    valid_df, invalid_df, metrics_dict
+    """
+    keep_cols = keep_cols or []
+    primary_key = rules.get("primary_key", [])
+    dedup_on = rules.get("deduplicate_on", primary_key)
+
+    # 1) 標準化：trim / upper
+    df_std = df
+    for c in rules.get("trim", []):
+        df_std = df_std.withColumn(c, f.trim(f.col(c)))
+    for c in rules.get("upper", []):
+        df_std = df_std.withColumn(c, f.upper(f.col(c)))
+
+    # 2) 產生 *_expected（若有 mappings）
+    df_chk = df_std
+    if mappings:
+        for src_col, spec in mappings.items():
+            tgt_col = spec["target_col"]
+            mp = spec["map"]
+            mp_expr = _make_map_lit(mp)
+            exp_col = f"{tgt_col}_expected"
+            df_chk = df_chk.withColumn(exp_col, mp_expr[f.col(src_col)])
+
+    # 3) 組合錯誤條件
+    error_tags = []
+
+    # not_null
+    for c in rules.get("not_null", []):
+        error_tags.append(f.when(f.col(c).isNull(), f.lit(f"null_violation:{c}")))
+
+    # allowed_in
+    for c, allowed in rules.get("allowed_in", {}).items():
+        error_tags.append(f.when(~f.col(c).isin(list(allowed)), f.lit(f"unexpected_code:{c}")))
+
+    # length_between
+    for c, (mn, mx) in rules.get("length_between", {}).items():
+        cond = (f.length(f.col(c)) >= f.lit(mn)) & (f.length(f.col(c)) <= f.lit(mx))
+        error_tags.append(f.when(~cond, f.lit(f"length_violation:{c}")))
+
+    # trim 要求（修剪後應等於自身）
+    for c in rules.get("trim", []):
+        cond = (f.col(c) == f.trim(f.col(c)))
+        error_tags.append(f.when(~cond, f.lit(f"whitespace_issue:{c}")))
+
+    # 映射一致性（mappings：src_col -> target_col）
+    if mappings:
+        for src_col, spec in mappings.items():
+            tgt_col = spec["target_col"]
+            exp_col = f"{tgt_col}_expected"
+            cond = (f.col(tgt_col).isNull() | (f.col(tgt_col) == f.col(exp_col)))
+            error_tags.append(f.when(~cond, f.lit(f"name_mismatch:{src_col}->{tgt_col}")))
+
+    # 自訂規則（expr=false 記錯）
+    for item in rules.get("custom", []):
+        expr = item["expr"]
+        code = item["error_code"]
+        error_tags.append(f.when(~f.expr(expr), f.lit(code)))
+
+    # 聚合錯誤
+    errors = f.array_remove(f.array(*[e for e in error_tags]), f.lit(None))
+    df_err = df_chk.withColumn("error_reasons", errors)
+
+    # 4) 良/不良分流
+    is_valid = (f.size(f.col("error_reasons")) == 0)
+    # 把 *_expected 一起帶到 invalid 方便除錯
+    expected_cols = [c for c in df_err.columns if c.endswith("_expected")]
+    base_cols = list(dict.fromkeys((primary_key or []) + keep_cols))  # 去重
+    valid_cols = list(dict.fromkeys(
+        [c for c in df_err.columns if not c.endswith("_expected")] + keep_cols
+    ))
+
+    valid_df = df_err.filter(is_valid).select(*valid_cols)
+    invalid_df = df_err.filter(~is_valid).select(*(df.columns + expected_cols + ["error_reasons"]))
+
+    # 5) 良品去重（預設用 primary_key）
+    if dedup_on:
+        valid_df = valid_df.dropDuplicates(dedup_on)
+
+    # 6) 審計欄位
+    if run_id is not None:
+        valid_df = valid_df.withColumn("run_id", f.lit(run_id))
+        invalid_df = invalid_df.withColumn("run_id", f.lit(run_id))
+    valid_df = valid_df.withColumn("ingested_at", f.current_timestamp())
+    invalid_df = invalid_df.withColumn("ingested_at", f.current_timestamp())
+
+    # 7) 指標度量
+    metrics_row = (
+        df_err.agg(
+            f.count("*").alias("total_rows"),
+            f.sum(f.when(is_valid, 1).otherwise(0)).alias("valid_rows"),
+            f.sum(f.when(~is_valid, 1).otherwise(0)).alias("invalid_rows"),
+        ).collect()[0]
+    )
+    # 各錯誤類型數
+    err_counts = (
+        df_err
+        .withColumn("err", f.explode_outer("error_reasons"))
+        .groupBy("err")
+        .count()
+        .collect()
+    )
+    metrics = {
+        "total_rows": metrics_row["total_rows"],
+        "valid_rows": metrics_row["valid_rows"],
+        "invalid_rows": metrics_row["invalid_rows"],
+        "by_error": {r["err"]: r["count"] for r in err_counts if r["err"] is not None}
+    }
+
+    return valid_df, invalid_df, metrics
