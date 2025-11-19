@@ -2,9 +2,13 @@ from pyspark.sql import functions as f
 from delta.tables import DeltaTable
 import os
 from pathlib import Path
+import json
+
 from src.utils.logger import get_logger
 from src.utils.run_id import generate_run_id
 from src.utils.validate_dim import validate_dim
+from src.utils.validate_schema import validate_schema
+from src.utils.metrics_utils import metrics_dict_to_df
 from src.spark_session import get_spark, job_group
 
 # --------------------------------------------------------
@@ -16,6 +20,9 @@ logger = get_logger(__name__, log_filename="silver_gender.log")
 # 2️⃣ 初始化 Spark
 # --------------------------------------------------------
 pipeline_name = "silver_gender"
+table_name = "dim_gender"
+layer = "silver"
+
 run_id = generate_run_id(pipeline_name)
 os.environ["RUN_ID"] = run_id
 
@@ -29,69 +36,148 @@ logger.info(f"Spark initialized | app_id={app_id}")
 # 3️⃣ 路徑設定
 # --------------------------------------------------------
 root = Path(__file__).resolve().parents[3]
-schema_path = root / "conf" / "schemas" / "silver" / "date.json"
-bronze_dir = root / "data" / "bronze" / "gender"
-silver_dir = root / "data" / "silver" / "dim_gender"
-invalid_path = root / "data" / "silver_quarantine" / "dim_gender_invalid"
-logger.info(f"Paths configured | schema_path={schema_path}, bronze_dir={bronze_dir}, silver_dir={silver_dir}")
 
-# 讀 bronze（Parquet）
-bronze_df = spark.read.format("parquet").load(bronze_dir)
+schema_path = root / "conf" / "schemas" / "silver" / "gender.json"
+mappings_path = root / "conf" / "mappings" / "silver" / "gender.json"
+rules_path = root / "conf" / "rules" / "silver" / "gender.json"
+#Spark路徑要改為string格式
+bronze_dir = str(root / "data" / "bronze" / "gender")
+silver_dir = str(root / "data" / "silver" / "dim_gender")
+invalid_path = str(root / "data" / "silver" / "_quarantine" / "dim_gender")
+metrics_dir = str(root / "data" / "silver" / "_dq_metrics" / "dim_gender")
 
-# 宣告規則
-rules = {
-    "primary_key": ["gender"],
-    "not_null": ["gender", "gender_name"],
-    "allowed_in": {"gender": ["F", "M"]},
-    "length_between": {"gender": [1, 1], "gender_name": [1, 10]},
-    "trim": ["gender", "gender_name"],
-    "upper": ["gender"],
-    "deduplicate_on": ["gender"]
-    # 也可自訂：
-    # "custom": [
-    #   {"expr": "gender_name_expected IS NULL AND gender IS NOT NULL", "error_code":"missing_mapping"}
-    # ]
-}
-
-# 對照（代碼 → 期望中文）
-mappings = {
-    "gender": {
-        "target_col": "gender_name",
-        "map": {"F": "女", "M": "男"}
-    }
-}
-
-valid_df, invalid_df, metrics = validate_dim(
-    bronze_df,
-    rules=rules,
-    mappings=mappings,
-    keep_cols = ["source"],   # 若 bronze 有其他你想保留的欄位
-    run_id=run_id
+logger.info(
+    f"Paths configured | schema_path={schema_path}, "
+    f"mappings_path={mappings_path}, rules_path={rules_path}, "
+    f"bronze_dir={bronze_dir}, silver_dir={silver_dir}, "
+    f"invalid_path={invalid_path}, metrics_dir={metrics_dir}"
 )
 
-print("[dq metrics]", metrics)
+# --------------------------------------------------------
+# 4️⃣ 讀 bronze（Parquet）
+# --------------------------------------------------------
+with job_group(spark, "read_bronze_gender", "Read bronze gender parquet"):
+    bronze_df = spark.read.format("parquet").load(bronze_dir)
+    logger.info(f"Bronze gender loaded | rows={bronze_df.count()}")
 
-# 不良品寫 quarantine
-invalid_df.write.format("delta").mode("append").save(invalid_path)
+# --------------------------------------------------------
+# 5️⃣ 讀取 schema 定義，執行 schema 驗證（不含 enum）
+# --------------------------------------------------------
+with open(schema_path, "r", encoding="utf-8") as f_schema:
+    schema_def = json.load(f_schema)
 
-# 良品 upsert 到 silver 維度
-if DeltaTable.isDeltaTable(spark, silver_dir):
-    tgt = DeltaTable.forPath(spark, silver_dir)
-    (
-        tgt.alias("t")
-        .merge(valid_df.alias("s"), "t.gender = s.gender")
-        .whenMatchedUpdate(set={
-            "gender_name": "s.gender_name",
-            "run_id": "s.run_id",
-            "ingested_at": "s.ingested_at"
-        })
-        .whenNotMatchedInsert(values={
-            "gender": "s.gender",
-            "gender_name": "s.gender_name",
-            "run_id": "s.run_id",
-            "ingested_at": "s.ingested_at"
-        })
-        .execute()
+with job_group(spark, "schema_validation_gender", "Validate schema for gender dimension"):
+    schema_valid_df, schema_errors_df, schema_metrics = validate_schema(
+        bronze_df,
+        schema_def=schema_def,
+        run_id=run_id,
     )
-else:
-    valid_df.write.format("delta").mode("overwrite").save(silver_dir)
+
+    logger.info(f"Schema validation metrics | {schema_metrics}")
+
+    # 若有 schema 錯誤，可選擇先落地，再決定是否 fail
+    if schema_metrics["schema_error_count"] > 0:
+        schema_error_path = root / "data" / "silver_quarantine" / "dim_gender_schema_invalid"
+        schema_errors_df.write.mode("append").parquet(schema_error_path)
+        logger.error(
+            f"Schema validation failed for gender | "
+            f"errors={schema_metrics['schema_error_count']} | "
+            f"run_id={run_id}"
+        )
+        # 這裡採取『直接 fail』策略，你也可以改成不 raise
+        raise ValueError(f"Schema validation failed for gender, run_id={run_id}")
+
+# --------------------------------------------------------
+# 6️⃣ 讀取維度規則（validate_dim）
+# --------------------------------------------------------
+with open(mappings_path, "r", encoding="utf-8") as f_mappings:
+    mappings = json.load(f_mappings)
+
+with open(rules_path, "r", encoding="utf-8") as f_rules:
+    rules = json.load(f_rules)
+
+# --------------------------------------------------------
+# 7️⃣ 跑 validate_dim：資料品質檢查 / 分流
+# --------------------------------------------------------
+with job_group(spark, "dq_validate_dim_gender", "Validate dimension rules for gender"):
+    valid_df, invalid_df, dq_metrics = validate_dim(
+        schema_valid_df,
+        rules=rules,
+        mappings=mappings,
+        keep_cols=["gender", "gender_name"],    # 若 bronze 有其他你想保留的欄位
+        run_id=run_id,
+    )
+
+    logger.info(f"DQ metrics (gender dim) | {dq_metrics}")
+    print("[dq metrics]", dq_metrics)
+
+# --------------------------------------------------------
+# 8️⃣ 不良品寫 quarantine
+# --------------------------------------------------------
+with job_group(spark, "write_gender_quarantine", "Write invalid gender records to quarantine"):
+    invalid_df.write.format("delta").mode("append").save(invalid_path)
+    logger.info(f"Invalid gender rows written to {invalid_path}")
+
+# --------------------------------------------------------
+# 9️⃣ 良品 upsert 到 silver 維度
+# --------------------------------------------------------
+with job_group(spark, "upsert_gender_silver", "Upsert valid gender dimension into silver layer"):
+    if DeltaTable.isDeltaTable(spark, silver_dir):
+        tgt = DeltaTable.forPath(spark, silver_dir)
+        (
+            tgt.alias("t")
+            .merge(valid_df.alias("s"), "t.gender = s.gender")
+            .whenMatchedUpdate(
+                set={
+                    "gender_name": "s.gender_name",
+                    "run_id": "s.run_id",
+                    "ingested_at": "s.ingested_at",
+                }
+            )
+            .whenNotMatchedInsert(
+                values={
+                    "gender": "s.gender",
+                    "gender_name": "s.gender_name",
+                    "run_id": "s.run_id",
+                    "ingested_at": "s.ingested_at",
+                }
+            )
+            .execute()
+        )
+        logger.info(f"Upserted gender dim into existing Delta table | path={silver_dir}")
+    else:
+        valid_df.write.format("delta").mode("overwrite").save(silver_dir)
+        logger.info(f"Created new gender dim Delta table | path={silver_dir}")
+
+# --------------------------------------------------------
+# 🔟 schema + dimension DQ metrics 寫入同一張 metrics 表
+# --------------------------------------------------------
+with job_group(spark, "write_gender_metrics", "Write schema & DQ metrics for gender"):
+    schema_metrics_df = metrics_dict_to_df(
+        spark,
+        schema_metrics,
+        table_name=table_name,
+        layer=layer,
+        validation_type="schema",
+        pipeline_name=pipeline_name,
+    )
+
+    dq_metrics_df = metrics_dict_to_df(
+        spark,
+        dq_metrics,
+        table_name=table_name,
+        layer=layer,
+        validation_type="dimension_dq",
+        pipeline_name=pipeline_name,
+    )
+
+    all_metrics_df = schema_metrics_df.unionByName(dq_metrics_df, allowMissingColumns=True)
+
+    # 以 Delta 方式存成一張長期累積的 metrics 表
+    all_metrics_df.write.format("delta").mode("append").save(metrics_dir)
+    logger.info(
+        f"Metrics written | rows={all_metrics_df.count()}, "
+        f"metrics_dir={metrics_dir}, run_id={run_id}"
+    )
+
+logger.info(f"Pipeline Finished: {pipeline_name}, run_id={run_id}")
