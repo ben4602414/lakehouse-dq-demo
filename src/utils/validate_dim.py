@@ -1,9 +1,32 @@
-# utils/validate_dim.py
+import os
 from pyspark.sql import functions as f
+
 
 def _make_map_lit(mapping: dict):
     """把 Python dict 轉成 Spark map literal。"""
     return f.create_map([f.lit(x) for kv in mapping.items() for x in kv])
+
+
+def _normalize_mappings(mappings_raw: dict | None) -> dict:
+    """
+    若 mappings_raw 內含 "fields"，則直接取 fields。
+    否則假設 mappings_raw 就是純 mapping dict。
+    """
+    if not mappings_raw:
+        return {}
+
+    # 讀取 fields
+    if "fields" in mappings_raw and isinstance(mappings_raw["fields"], dict):
+        return mappings_raw["fields"]
+
+    # 挑出所有含 map 的項目
+    return {
+        k: v
+        for k, v in mappings_raw.items()
+        if isinstance(v, dict) and "map" in v and "target_col" in v
+    }
+
+
 
 def validate_dim(
     df,
@@ -36,20 +59,14 @@ def validate_dim(
           ]
         }
     mappings : dict | None
-        對照規則，用來做欄位一致性檢查與產生 *_expected 欄位
-        例：
-        {
-          "gender": {
-              "target_col": "gender_name",
-              "map": {"F": "女", "M": "男"}
-          },
-          # 也可加多個 mapping：
-          # "city_code": {"target_col": "city_name", "map": {...}}
-        }
+        對照規則，用來做欄位一致性檢查與產生 *_expected 欄位。
+        可以是：
+          - 純 mapping dict（舊版設計）
+          - 含 metadata 的設定檔（例如 gender_mapping.json）
     keep_cols : list[str] | None
         要在輸出保留的其他欄位（例如 source, ingested_at_raw 等）
     run_id : str | None
-        寫入審計欄位；不提供則不產生 run_id 欄位
+        寫入審計欄位；不提供則從環境變數 RUN_ID 取用，否則標記 unknown_run
 
     回傳
     ----
@@ -58,6 +75,12 @@ def validate_dim(
     keep_cols = keep_cols or []
     primary_key = rules.get("primary_key", [])
     dedup_on = rules.get("deduplicate_on", primary_key)
+
+    if run_id is None:
+        run_id = os.getenv("RUN_ID", "unknown_run")
+
+    # ⭐ 把 mappings 正規化成內部統一格式
+    norm_mappings = _normalize_mappings(mappings) if mappings else {}
 
     # 1) 標準化：trim / upper
     df_std = df
@@ -68,8 +91,8 @@ def validate_dim(
 
     # 2) 產生 *_expected（若有 mappings）
     df_chk = df_std
-    if mappings:
-        for src_col, spec in mappings.items():
+    if norm_mappings:
+        for src_col, spec in norm_mappings.items():
             tgt_col = spec["target_col"]
             mp = spec["map"]
             mp_expr = _make_map_lit(mp)
@@ -85,7 +108,9 @@ def validate_dim(
 
     # allowed_in
     for c, allowed in rules.get("allowed_in", {}).items():
-        error_tags.append(f.when(~f.col(c).isin(list(allowed)), f.lit(f"unexpected_code:{c}")))
+        error_tags.append(
+            f.when(~f.col(c).isin(list(allowed)), f.lit(f"unexpected_code:{c}"))
+        )
 
     # length_between
     for c, (mn, mx) in rules.get("length_between", {}).items():
@@ -98,12 +123,14 @@ def validate_dim(
         error_tags.append(f.when(~cond, f.lit(f"whitespace_issue:{c}")))
 
     # 映射一致性（mappings：src_col -> target_col）
-    if mappings:
-        for src_col, spec in mappings.items():
+    if norm_mappings:
+        for src_col, spec in norm_mappings.items():
             tgt_col = spec["target_col"]
             exp_col = f"{tgt_col}_expected"
             cond = (f.col(tgt_col).isNull() | (f.col(tgt_col) == f.col(exp_col)))
-            error_tags.append(f.when(~cond, f.lit(f"name_mismatch:{src_col}->{tgt_col}")))
+            error_tags.append(
+                f.when(~cond, f.lit(f"name_mismatch:{src_col}->{tgt_col}"))
+            )
 
     # 自訂規則（expr=false 記錯）
     for item in rules.get("custom", []):
@@ -112,33 +139,38 @@ def validate_dim(
         error_tags.append(f.when(~f.expr(expr), f.lit(code)))
 
     # 聚合錯誤
-    errors = f.array_remove(f.array(*[e for e in error_tags]), f.lit(None))
+    errors = f.array_remove(f.array(*[e for e in error_tags]), None)
     df_err = df_chk.withColumn("error_reasons", errors)
 
     # 4) 良/不良分流
     is_valid = (f.size(f.col("error_reasons")) == 0)
-    # 把 *_expected 一起帶到 invalid 方便除錯
+
     expected_cols = [c for c in df_err.columns if c.endswith("_expected")]
     base_cols = list(dict.fromkeys((primary_key or []) + keep_cols))  # 去重
-    valid_cols = list(dict.fromkeys(
-        [c for c in df_err.columns if not c.endswith("_expected")] + keep_cols
-    ))
+    valid_cols = list(
+        dict.fromkeys(
+            [c for c in df_err.columns if not c.endswith("_expected")] + keep_cols
+        )
+    )
 
     valid_df = df_err.filter(is_valid).select(*valid_cols)
-    invalid_df = df_err.filter(~is_valid).select(*(df.columns + expected_cols + ["error_reasons"]))
+    invalid_df = (
+        df_err.filter(~is_valid)
+        .select(*(df.columns + expected_cols + ["error_reasons"]))
+    )
 
     # 5) 良品去重（預設用 primary_key）
     if dedup_on:
         valid_df = valid_df.dropDuplicates(dedup_on)
 
     # 6) 審計欄位
-    if run_id is not None:
-        valid_df = valid_df.withColumn("run_id", f.lit(run_id))
-        invalid_df = invalid_df.withColumn("run_id", f.lit(run_id))
     valid_df = valid_df.withColumn("ingested_at", f.current_timestamp())
     invalid_df = invalid_df.withColumn("ingested_at", f.current_timestamp())
 
-    # 7) 指標度量
+    valid_df = valid_df.withColumn("run_id", f.lit(run_id))
+    invalid_df = invalid_df.withColumn("run_id", f.lit(run_id))
+
+    # 7) 指標度量（轉成適合 metrics table 的結構）
     metrics_row = (
         df_err.agg(
             f.count("*").alias("total_rows"),
@@ -146,19 +178,25 @@ def validate_dim(
             f.sum(f.when(~is_valid, 1).otherwise(0)).alias("invalid_rows"),
         ).collect()[0]
     )
+
     # 各錯誤類型數
     err_counts = (
-        df_err
-        .withColumn("err", f.explode_outer("error_reasons"))
+        df_err.withColumn("err", f.explode_outer("error_reasons"))
         .groupBy("err")
         .count()
         .collect()
     )
-    metrics = {
-        "total_rows": metrics_row["total_rows"],
-        "valid_rows": metrics_row["valid_rows"],
-        "invalid_rows": metrics_row["invalid_rows"],
-        "by_error": {r["err"]: r["count"] for r in err_counts if r["err"] is not None}
+
+    metrics: dict[str, float | int | str] = {
+        "run_id": run_id,
+        "row_count": metrics_row["total_rows"],
+        "valid_row_count": metrics_row["valid_rows"],
+        "invalid_row_count": metrics_row["invalid_rows"],
     }
+
+    # 依錯誤類型拆成多個 metric_name
+    for r in err_counts:
+        if r["err"] is not None:
+            metrics[f"error_count:{r['err']}"] = r["count"]
 
     return valid_df, invalid_df, metrics
