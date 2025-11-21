@@ -139,14 +139,22 @@ def validate_dim(
         error_tags.append(f.when(~f.expr(expr), f.lit(code)))
 
     # 聚合錯誤
-    errors = f.array_remove(f.array(*[e for e in error_tags]), None)
-    df_err = df_chk.withColumn("error_reasons", errors)
+    error_array = f.array(*error_tags)
+    # 移除 NULL
+    errors = f.filter(error_array, lambda x: x.isNotNull())
+
+    # 若為 NULL → 用空 array
+    errors = f.when(
+        errors.isNull(),
+        f.array().cast("array<string>")
+    ).otherwise(errors)
+
+    df_err = df_err.withColumn("error_reasons", errors)
 
     # 4) 良/不良分流
     is_valid = (f.size(f.col("error_reasons")) == 0)
 
     expected_cols = [c for c in df_err.columns if c.endswith("_expected")]
-    # base_cols = list(dict.fromkeys((primary_key or []) + keep_cols))  # 去重
     valid_cols = list(
         dict.fromkeys(
             [
