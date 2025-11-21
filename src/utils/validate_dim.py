@@ -146,10 +146,14 @@ def validate_dim(
     is_valid = (f.size(f.col("error_reasons")) == 0)
 
     expected_cols = [c for c in df_err.columns if c.endswith("_expected")]
-    base_cols = list(dict.fromkeys((primary_key or []) + keep_cols))  # 去重
+    # base_cols = list(dict.fromkeys((primary_key or []) + keep_cols))  # 去重
     valid_cols = list(
         dict.fromkeys(
-            [c for c in df_err.columns if not c.endswith("_expected")] + keep_cols
+            [
+                c for c in df_err.columns 
+                if not c.endswith("_expected") and c != "error_reasons"
+            ] 
+            + keep_cols
         )
     )
 
@@ -164,10 +168,7 @@ def validate_dim(
         valid_df = valid_df.dropDuplicates(dedup_on)
 
     # 6) 審計欄位
-    valid_df = valid_df.withColumn("ingested_at", f.current_timestamp())
     invalid_df = invalid_df.withColumn("ingested_at", f.current_timestamp())
-
-    valid_df = valid_df.withColumn("run_id", f.lit(run_id))
     invalid_df = invalid_df.withColumn("run_id", f.lit(run_id))
 
     # 7) 指標度量（轉成適合 metrics table 的結構）

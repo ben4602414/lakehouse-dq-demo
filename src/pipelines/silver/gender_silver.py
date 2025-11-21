@@ -130,16 +130,12 @@ with job_group(spark, "upsert_gender_silver", "Upsert valid gender dimension int
             .whenMatchedUpdate(
                 set={
                     "gender_name": "s.gender_name",
-                    "run_id": "s.run_id",
-                    "ingested_at": "s.ingested_at",
                 }
             )
             .whenNotMatchedInsert(
                 values={
                     "gender": "s.gender",
                     "gender_name": "s.gender_name",
-                    "run_id": "s.run_id",
-                    "ingested_at": "s.ingested_at",
                 }
             )
             .execute()
