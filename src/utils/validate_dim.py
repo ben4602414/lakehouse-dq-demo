@@ -1,6 +1,8 @@
 import os
+import logging
 from pyspark.sql import functions as f
 
+logger = logging.getLogger(__name__)
 
 def _make_map_lit(mapping: dict):
     """把 Python dict 轉成 Spark map literal。"""
@@ -79,15 +81,27 @@ def validate_dim(
     if run_id is None:
         run_id = os.getenv("RUN_ID", "unknown_run")
 
-    # ⭐ 把 mappings 正規化成內部統一格式
+    # 把 mappings 正規化成內部統一格式
     norm_mappings = _normalize_mappings(mappings) if mappings else {}
 
+    trim_cols = rules.get("trim", []) or []
+    upper_cols = rules.get("upper", []) or []
     # 1) 標準化：trim / upper
     df_std = df
-    for c in rules.get("trim", []):
-        df_std = df_std.withColumn(c, f.trim(f.col(c)))
-    for c in rules.get("upper", []):
-        df_std = df_std.withColumn(c, f.upper(f.col(c)))
+    # 只為 trim 欄位備份 __raw__{col}，因為只有 trim 需要「原始 vs trim(原始)」來判斷錯誤
+    for c in trim_cols:
+        if c in df_std.columns:
+            df_std = df_std.withColumn(f"__raw__{c}", f.col(c))
+
+    # trim：標準化（會覆蓋原欄位）
+    for c in trim_cols:
+        if c in df_std.columns:
+            df_std = df_std.withColumn(c, f.trim(f.col(c)))
+
+    # upper：純標準化（不做錯誤偵測，所以不需要備份 raw）
+    for c in upper_cols:
+        if c in df_std.columns:
+            df_std = df_std.withColumn(c, f.upper(f.col(c)))
 
     # 2) 產生 *_expected（若有 mappings）
     df_chk = df_std
@@ -118,8 +132,17 @@ def validate_dim(
         error_tags.append(f.when(~cond, f.lit(f"length_violation:{c}")))
 
     # trim 要求（修剪後應等於自身）
-    for c in rules.get("trim", []):
-        cond = (f.col(c) == f.trim(f.col(c)))
+    for c in trim_cols:
+        raw_col_name = f"__raw__{c}"
+        if raw_col_name not in df_chk.columns:
+            raise ValueError(
+                f"[validate_dim] trim rule configured for '{c}', "
+                f"but backup column '{raw_col_name}' not found. "
+                "Check if the column exists in source df or trim pipeline is modified."
+            )
+
+        raw_expr = f.col(raw_col_name)
+        cond = (raw_expr == f.trim(raw_expr))
         error_tags.append(f.when(~cond, f.lit(f"whitespace_issue:{c}")))
 
     # 映射一致性（mappings：src_col -> target_col）
@@ -149,7 +172,7 @@ def validate_dim(
         f.array().cast("array<string>")
     ).otherwise(errors)
 
-    df_err = df_err.withColumn("error_reasons", errors)
+    df_err = df_chk.withColumn("error_reasons", errors)
 
     # 4) 良/不良分流
     is_valid = (f.size(f.col("error_reasons")) == 0)
