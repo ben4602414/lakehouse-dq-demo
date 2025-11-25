@@ -182,7 +182,11 @@ def validate_dim(
         dict.fromkeys(
             [
                 c for c in df_err.columns 
-                if not c.endswith("_expected") and c != "error_reasons"
+                if not (
+                    c.endswith("_expected")
+                    or c == "error_reasons"
+                    or c.startswith("__raw__")
+                )
             ] 
             + keep_cols
         )

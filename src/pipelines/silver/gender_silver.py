@@ -45,6 +45,7 @@ bronze_dir = str(root / "data" / "bronze" / "gender")
 silver_dir = str(root / "data" / "silver" / "dim_gender")
 invalid_path = str(root / "data" / "silver" / "_quarantine" / "dim_gender")
 metrics_dir = str(root / "data" / "silver" / "_dq_metrics" / "dim_gender")
+schema_error_path = str(root / "data" / "silver_quarantine" / "dim_gender_schema_invalid")
 
 logger.info(
     f"Paths configured | schema_path={schema_path}, "
@@ -57,8 +58,35 @@ logger.info(
 # 4️⃣ 讀 bronze（Parquet）
 # --------------------------------------------------------
 with job_group(spark, "read_bronze_gender", "Read bronze gender parquet"):
-    bronze_df = spark.read.format("parquet").load(bronze_dir)
-    logger.info(f"Bronze gender loaded | rows={bronze_df.count()}")
+    bronze_df_all = spark.read.format("parquet").load(bronze_dir)
+    logger.info(f"Bronze gender loaded")
+
+# dt欄位基本檢查
+if "dt" not in bronze_df_all.columns:
+    raise ValueError("Missing required technical column: dt. Please verify the Bronze data writing logic.")
+
+# 型別檢查
+dt_type = dict(bronze_df_all.dtypes)["dt"]
+if dt_type not in ("date", "string"):
+    raise ValueError(f"Invalid data type for dt column: expected 'date' or 'string', got '{dt_type}'.")
+
+# NULL 檢查
+null_dt_cnt = bronze_df_all.filter(f.col("dt").isNull()).count()
+if null_dt_cnt > 0:
+    logger.warning(f"{null_dt_cnt} rows in Bronze gender contain NULL values in dt column.")
+
+# 取得最新日期（dt）
+latest_dt = (
+    bronze_df_all
+    .select(f.max("dt").alias("latest_dt"))
+    .collect()[0]["latest_dt"]
+)
+
+logger.info(f"Latest bronze dt = {latest_dt}")
+
+# 只讀最新 partition
+bronze_df = bronze_df_all.filter(f.col("dt") == latest_dt).drop("dt") 
+logger.info(f"Latest bronze gender | rows={bronze_df.count()}")
 
 # --------------------------------------------------------
 # 5️⃣ 讀取 schema 定義，執行 schema 驗證（不含 enum）
@@ -77,7 +105,6 @@ with job_group(spark, "schema_validation_gender", "Validate schema for gender di
 
     # 若有 schema 錯誤，可選擇先落地，再決定是否 fail
     if schema_metrics["schema_error_count"] > 0:
-        schema_error_path = root / "data" / "silver_quarantine" / "dim_gender_schema_invalid"
         schema_errors_df.write.mode("append").parquet(schema_error_path)
         logger.error(
             f"Schema validation failed for gender | "
@@ -130,12 +157,15 @@ with job_group(spark, "upsert_gender_silver", "Upsert valid gender dimension int
             .whenMatchedUpdate(
                 set={
                     "gender_name": "s.gender_name",
+                    "updated_at": "current_timestamp()",
                 }
             )
             .whenNotMatchedInsert(
                 values={
                     "gender": "s.gender",
                     "gender_name": "s.gender_name",
+                    "created_at": "current_timestamp()",
+                    "updated_at": "current_timestamp()",
                 }
             )
             .execute()

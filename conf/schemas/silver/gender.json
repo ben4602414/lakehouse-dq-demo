@@ -4,7 +4,9 @@
   "layer": "silver",
   "fields": [
     {"name": "gender", "type": "string", "nullable": true, "metadata": {}},
-    {"name": "gender_name", "type": "string", "nullable": true, "metadata": {}}
+    {"name": "gender_name", "type": "string", "nullable": true, "metadata": {}},
+    {"name": "run_id", "type": "string", "nullable": true, "metadata": {}},
+    {"name": "ingested_at", "type": "timestamp", "nullable": true, "metadata": {}}
   ],
   "type": "struct"
 }
