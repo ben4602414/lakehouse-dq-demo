@@ -61,31 +61,31 @@ with job_group(spark, "read_bronze_gender", "Read bronze gender parquet"):
     bronze_df_all = spark.read.format("parquet").load(bronze_dir)
     logger.info(f"Bronze gender loaded")
 
-# _dt欄位基本檢查
-if "_dt" not in bronze_df_all.columns:
-    raise ValueError("Missing required technical column: _dt. Please verify the Bronze data writing logic.")
+# _ingested_dt欄位基本檢查
+if "_ingested_dt" not in bronze_df_all.columns:
+    raise ValueError("Missing required technical column: _ingested_dt. Please verify the Bronze data writing logic.")
 
 # 型別檢查
-dt_type = dict(bronze_df_all.dtypes)["_dt"]
+dt_type = dict(bronze_df_all.dtypes)["_ingested_dt"]
 if dt_type not in ("date", "string"):
-    raise ValueError(f"Invalid data type for _dt column: expected 'date' or 'string', got '{dt_type}'.")
+    raise ValueError(f"Invalid data type for _ingested_dt column: expected 'date' or 'string', got '{dt_type}'.")
 
 # NULL 檢查
-null_dt_cnt = bronze_df_all.filter(f.col("_dt").isNull()).count()
+null_dt_cnt = bronze_df_all.filter(f.col("_ingested_dt").isNull()).count()
 if null_dt_cnt > 0:
-    logger.warning(f"{null_dt_cnt} rows in Bronze gender contain NULL values in _dt column.")
+    logger.warning(f"{null_dt_cnt} rows in Bronze gender contain NULL values in _ingested_dt column.")
 
-# 取得最新日期（dt）
+# 取得最新日期（_ingested_dt）
 latest_dt = (
     bronze_df_all
-    .select(f.max("_dt").alias("latest_dt"))
+    .select(f.max("_ingested_dt").alias("latest_dt"))
     .collect()[0]["latest_dt"]
 )
 
-logger.info(f"Latest bronze _dt = {latest_dt}")
+logger.info(f"Latest bronze _ingested_dt = {latest_dt}")
 
 # 只讀最新 partition
-bronze_df = bronze_df_all.filter(f.col("_dt") == latest_dt).drop("_dt") 
+bronze_df = bronze_df_all.filter(f.col("_ingested_dt") == latest_dt).drop("_ingested_dt") 
 logger.info(f"Latest bronze gender | rows={bronze_df.count()}")
 
 # --------------------------------------------------------

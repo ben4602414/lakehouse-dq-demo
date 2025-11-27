@@ -74,7 +74,7 @@ df = (
     df_raw
     .withColumn("_run_id", f.lit(run_id))
     .withColumn("_ingested_at", current_ts)
-    .withColumn("_dt", current_dt)
+    .withColumn("_ingested_dt", current_dt)
 )
 
 # --------------------------------------------------------
@@ -86,7 +86,7 @@ with job_group(spark, "write_delta", "Write Delta"):
         (df.write
            .format("delta")
            .mode("append")
-           .partitionBy("_dt")
+           .partitionBy("_ingested_dt")
            .option("mergeSchema", "true")
            .save(str(bronze_dir))
         )
