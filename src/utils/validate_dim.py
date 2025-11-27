@@ -86,6 +86,8 @@ def validate_dim(
 
     trim_cols = rules.get("trim", []) or []
     upper_cols = rules.get("upper", []) or []
+    df = df.withColumnRenamed("_run_id", "bronze_run_id")
+    df = df.withColumnRenamed("_ingested_at", "bronze_ingested_at")
     # 1) 標準化：trim / upper
     df_std = df
     # 只為 trim 欄位備份 __raw__{col}，因為只有 trim 需要「原始 vs trim(原始)」來判斷錯誤
@@ -173,6 +175,7 @@ def validate_dim(
     ).otherwise(errors)
 
     df_err = df_chk.withColumn("error_reasons", errors)
+    df_err = df_err.withColumn("_run_id", f.lit(run_id))
 
     # 4) 良/不良分流
     is_valid = (f.size(f.col("error_reasons")) == 0)
@@ -185,6 +188,8 @@ def validate_dim(
                 if not (
                     c.endswith("_expected")
                     or c == "error_reasons"
+                    or c == "bronze_run_id"
+                    or c == "bronze_ingested_at"
                     or c.startswith("__raw__")
                 )
             ] 
@@ -195,7 +200,7 @@ def validate_dim(
     valid_df = df_err.filter(is_valid).select(*valid_cols)
     invalid_df = (
         df_err.filter(~is_valid)
-        .select(*(df.columns + expected_cols + ["error_reasons"]))
+        .select(*(df.columns + expected_cols + ["error_reasons", "_run_id"]))
     )
 
     # 5) 良品去重（預設用 primary_key）
@@ -203,8 +208,8 @@ def validate_dim(
         valid_df = valid_df.dropDuplicates(dedup_on)
 
     # 6) 審計欄位
-    invalid_df = invalid_df.withColumn("ingested_at", f.current_timestamp())
-    invalid_df = invalid_df.withColumn("run_id", f.lit(run_id))
+    invalid_df = invalid_df.withColumn("silver_checked_at", f.current_timestamp())
+    invalid_df = invalid_df.withColumnRenamed("_run_id", "silver_run_id")
 
     # 7) 指標度量（轉成適合 metrics table 的結構）
     metrics_row = (
