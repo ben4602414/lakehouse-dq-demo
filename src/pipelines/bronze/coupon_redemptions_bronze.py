@@ -80,16 +80,29 @@ with job_group(spark, "transform", "Cast redeemed_at→timestamp, derive dt"):
         raise
 
 # --------------------------------------------------------
-# 7️⃣ 寫入 Bronze 層（Delta 格式）
+# 7️⃣ 新增metadata
 # --------------------------------------------------------
-with job_group(spark, "write_delta", "Write Delta partitioned by redeemed_dt"):
+current_ts = f.current_timestamp()
+current_dt = f.current_date()
+
+df = (
+    df
+    .withColumn("_run_id", f.lit(run_id))
+    .withColumn("_ingested_at", current_ts)
+    .withColumn("_ingested_dt", current_dt)
+)
+
+# --------------------------------------------------------
+# 8️⃣ 寫入 Bronze 層（Delta 格式）
+# --------------------------------------------------------
+with job_group(spark, "write_delta", "Write Delta partitioned by _ingested_dt"):
     try:
         logger.info(f"Writing to Delta path: {bronze_dir}")
         (df.write
            .format("delta")
            .mode("append")
            .option("mergeSchema", "true")
-           .partitionBy("redeemed_dt")
+           .partitionBy("_ingested_dt")
            .save(str(bronze_dir))
         )
         df.unpersist()

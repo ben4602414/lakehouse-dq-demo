@@ -80,7 +80,7 @@ df = (
 # --------------------------------------------------------
 # 7️⃣ 寫入 Bronze 層（Delta 格式）
 # --------------------------------------------------------
-with job_group(spark, "write_delta", "Write Delta"):
+with job_group(spark, "write_delta", "Write Delta partitioned by _ingested_dt"):
     try:
         logger.info(f"Writing to Delta path: {bronze_dir}")
         (df.write

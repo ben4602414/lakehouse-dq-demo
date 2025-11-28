@@ -52,27 +52,41 @@ except Exception as e:
 with job_group(spark, "read_raw", "Read raw CSV with schema (city)"):
     try:
         logger.info(f"Reading raw CSV from {raw_dir}")
-        df = (
+        df_raw = (
             spark.read
             .option("header", True)
             .schema(schema)
             .csv(str(raw_dir))
         )
-        row_count = df.count()
+        row_count = df_raw.count()
         logger.info(f"Raw data loaded successfully with {row_count} rows")
     except Exception as e:
         logger.exception(f"Failed to read raw data: {e}")
         raise
 
 # --------------------------------------------------------
-# 6️⃣ 寫入 Bronze 層（Delta 格式）
+# 6️⃣ 新增metadata
 # --------------------------------------------------------
-with job_group(spark, "write_delta", "Write Delta"):
+current_ts = f.current_timestamp()
+current_dt = f.current_date()
+
+df = (
+    df_raw
+    .withColumn("_run_id", f.lit(run_id))
+    .withColumn("_ingested_at", current_ts)
+    .withColumn("_ingested_dt", current_dt)
+)
+
+# --------------------------------------------------------
+# 7️⃣ 寫入 Bronze 層（Delta 格式）
+# --------------------------------------------------------
+with job_group(spark, "write_delta", "Write Delta partitioned by _ingested_dt"):
     try:
         logger.info(f"Writing to Delta path: {bronze_dir}")
         (df.write
            .format("delta")
            .mode("append")
+           .partitionBy("_ingested_dt")
            .option("mergeSchema", "true")
            .save(str(bronze_dir))
         )
