@@ -10,7 +10,9 @@
     {"name": "price", "type": "string", "nullable": true, "metadata": {}},
     {"name": "ts", "type": "timestamp", "nullable": true, "metadata": {}},
     {"name": "dt", "type": "date", "nullable": true, "metadata": {}},
-    {"name": "source", "type": "string", "nullable": true, "metadata": {}}
+    {"name": "source", "type": "string", "nullable": true, "metadata": {}},
+    {"name": "_run_id", "type": "string", "nullable": true, "metadata": {}},
+    {"name": "_ingested_at", "type": "timestamp", "nullable": true, "metadata": {}}
   ],
   "type": "struct"
 }
