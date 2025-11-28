@@ -1,0 +1,18 @@
+{
+  "mapping_name": "city",
+  "mapping_version": "1.0.0",
+  "layer": "silver",
+  "fields": {
+    "city": {
+        "target_col": "city_name",
+        "map": {
+          "A": "台北", 
+          "B": "新北",
+          "C": "桃園", 
+          "D": "台中",
+          "E": "台南", 
+          "F": "高雄"
+        }
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "mapping_name": "channel",
+  "mapping_version": "1.0.0",
+  "layer": "silver",
+  "fields": {
+    "channel": {
+        "target_col": "channel_description",
+        "map": {"Online": "線上註冊", "Store": "實體註冊"}
+    }
+  }
+}

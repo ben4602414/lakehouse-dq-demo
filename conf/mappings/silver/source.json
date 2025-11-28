@@ -1,0 +1,15 @@
+{
+  "mapping_name": "source",
+  "mapping_version": "1.0.0",
+  "layer": "silver",
+  "fields": {
+    "source": {
+        "target_col": "source_description",
+        "map": {
+          "APP": "APP付款",
+          "Web": "網頁付款",
+          "POS": "店面付款"
+        }
+    }
+  }
+}
