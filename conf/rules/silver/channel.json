@@ -1,0 +1,12 @@
+{
+  "rule_name": "channel",
+  "rule_version": "1.0.0",
+  "layer": "silver",
+  "primary_key": ["channel"],
+  "not_null": ["channel", "channel_description"],
+  "allowed_in": {"channel": ["Online", "Store"]},
+  "length_between": {"channel": [1, 10], "channel_description": [1, 10]},
+  "trim": ["channel", "channel_description"],
+  "upper": [],
+  "deduplicate_on": ["channel"]
+}

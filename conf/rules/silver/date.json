@@ -1,0 +1,12 @@
+{
+  "rule_name": "date",
+  "rule_version": "1.0.0",
+  "layer": "silver",
+  "primary_key": ["date"],
+  "not_null": ["date", "weekday", "is_holiday"],
+  "allowed_in": {"weekday": ["一", "二", "三", "四", "五", "六", "日"], "is_holiday": [2, 0]},
+  "length_between": {"date": [1, 8]},
+  "trim": ["date", "weekday", "remark"],
+  "upper": [],
+  "deduplicate_on": ["date"]
+}

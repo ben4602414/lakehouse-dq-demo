@@ -1,0 +1,12 @@
+{
+  "rule_name": "coupon_redemptions",
+  "rule_version": "1.0.0",
+  "layer": "silver",
+  "primary_key": ["redemption_id"],
+  "not_null": ["redemption_id", "coupon_id", "order_id", "user_id", "redeemed_at", "discount_amount"],
+  "allowed_in": {},
+  "length_between": {},
+  "trim": ["redemption_id", "coupon_id", "order_id", "user_id"],
+  "upper": [],
+  "deduplicate_on": ["redemption_id"]
+}

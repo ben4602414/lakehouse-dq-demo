@@ -1,0 +1,16 @@
+{
+  "rule_name": "users",
+  "rule_version": "1.0.0",
+  "layer": "silver",
+  "primary_key": ["user_id"],
+  "not_null": ["user_id"],
+  "allowed_in": {
+    "city": ["A", "B", "C", "D", "E", "F"], 
+    "channel": ["Online", "Store"], 
+    "gender": ["F", "M"]
+  },
+  "length_between": {"source": [1, 5], "city": [1, 1], "gender": [1, 1]},
+  "trim": ["source", "city", "gender"],
+  "upper": [],
+  "deduplicate_on": ["user_id"]
+}

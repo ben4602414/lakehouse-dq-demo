@@ -1,0 +1,12 @@
+{
+  "rule_name": "orders",
+  "rule_version": "1.0.0",
+  "layer": "silver",
+  "primary_key": ["order_id"],
+  "not_null": ["order_id", "store_id", "user_id", "qty", "price", "ts", "source"],
+  "allowed_in": {"store_id": ["A", "B", "C", "D", "E", "F"], "source": ["APP", "Web", "POS"]},
+  "length_between": {"order_id": [1, 14], "store_id": [1, 1], "source": [1, 5]},
+  "trim": ["order_id", "store_id", "user_id", "source"],
+  "upper": ["store_id"],
+  "deduplicate_on": ["order_id"]
+}

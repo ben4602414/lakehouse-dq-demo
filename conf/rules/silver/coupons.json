@@ -1,0 +1,12 @@
+{
+  "rule_name": "coupons",
+  "rule_version": "1.0.0",
+  "layer": "silver",
+  "primary_key": ["coupon_id"],
+  "not_null": ["coupon_id", "value", "type", "user_id"],
+  "allowed_in": {"type": ["amount_off", "percent_off"]},
+  "length_between": {"type": [1, 15]},
+  "trim": ["type"],
+  "upper": [],
+  "deduplicate_on": ["city"]
+}

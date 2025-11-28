@@ -1,0 +1,12 @@
+{
+  "rule_name": "source",
+  "rule_version": "1.0.0",
+  "layer": "silver",
+  "primary_key": ["source"],
+  "not_null": ["source", "source_description"],
+  "allowed_in": {"source": ["F", "M"]},
+  "length_between": {"source": [1, 5], "source_description": [1, 10]},
+  "trim": ["source", "source_description"],
+  "upper": [],
+  "deduplicate_on": ["source"]
+}
