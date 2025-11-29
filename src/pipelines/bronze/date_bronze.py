@@ -3,6 +3,7 @@ import json
 import os
 from pyspark.sql.types import StructType
 from pyspark.sql.functions import to_date, year, month, dayofmonth
+from pyspark.sql import functions as f
 from src.spark_session import get_spark, job_group
 from src.utils.run_id import generate_run_id
 from src.utils.logger import get_logger
@@ -38,8 +39,8 @@ logger.info(f"Paths configured | schema_path={schema_path}, raw_dir={raw_dir}, b
 # 4️⃣ 載入 Schema
 # --------------------------------------------------------
 try:
-    with open(schema_path, "r", encoding="utf-8") as f:
-        schema_dict = json.load(f)
+    with open(schema_path, "r", encoding="utf-8") as fp:
+        schema_dict = json.load(fp)
     schema = StructType.fromJson(schema_dict)
     logger.info(f"Schema loaded successfully from {schema_path}")
 except Exception as e:
@@ -82,7 +83,20 @@ with job_group(spark, "transform", "Cast date(yyyyMMdd) → date"):
         raise
 
 # --------------------------------------------------------
-# 7️⃣ 寫入 Bronze 層（Delta 格式）
+# 7️⃣ 新增metadata
+# --------------------------------------------------------
+current_ts = f.current_timestamp()
+current_dt = f.current_date()
+
+df = (
+    df
+    .withColumn("_run_id", f.lit(run_id))
+    .withColumn("_ingested_at", current_ts)
+    .withColumn("_ingested_dt", current_dt)
+)
+
+# --------------------------------------------------------
+# 8️⃣ 寫入 Bronze 層（Delta 格式）
 # --------------------------------------------------------
 with job_group(spark, "write_delta", "Write Delta partitioned by _ingested_dt"):
     try:
