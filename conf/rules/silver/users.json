@@ -12,5 +12,26 @@
   "length_between": {"source": [1, 5], "city": [1, 1], "gender": [1, 1]},
   "trim": ["source", "city", "gender"],
   "upper": [],
-  "deduplicate_on": ["user_id"]
+  "deduplicate_on": ["user_id"],
+  "numeric_between": {},
+  "foreign_keys": [
+    {
+      "fk_cols": ["city"],
+      "ref": "city",
+      "ref_cols": ["city"],
+      "error_code": "fk_city_missing"
+    },
+    {
+      "fk_cols": ["channel"],
+      "ref": "channel",
+      "ref_cols": ["channel"],
+      "error_code": "fk_channel_missing"
+    },
+    {
+      "fk_cols": ["gender"],
+      "ref": "gender",
+      "ref_cols": ["gender"],
+      "error_code": "fk_gender_missing"
+    }
+  ]
 }
