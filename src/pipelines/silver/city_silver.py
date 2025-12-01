@@ -6,7 +6,7 @@ import json
 
 from src.utils.logger import get_logger
 from src.utils.run_id import generate_run_id
-from src.utils.validate_dim import validate_dim
+from src.utils.validate_table import validate_table
 from src.utils.validate_schema import validate_schema
 from src.utils.metrics_utils import metrics_dict_to_df
 from src.spark_session import get_spark, job_group
@@ -115,7 +115,7 @@ with job_group(spark, "schema_validation_city", "Validate schema for city dimens
         raise ValueError(f"Schema validation failed for city, run_id={run_id}")
 
 # --------------------------------------------------------
-# 6️⃣ 讀取維度規則（validate_dim）
+# 6️⃣ 讀取維度規則（validate_table）
 # --------------------------------------------------------
 with open(mappings_path, "r", encoding="utf-8") as f_mappings:
     mappings = json.load(f_mappings)
@@ -124,15 +124,16 @@ with open(rules_path, "r", encoding="utf-8") as f_rules:
     rules = json.load(f_rules)
 
 # --------------------------------------------------------
-# 7️⃣ 跑 validate_dim：資料品質檢查 / 分流
+# 7️⃣ 跑 validate_table：資料品質檢查 / 分流
 # --------------------------------------------------------
 with job_group(spark, "dq_validate_dim_city", "Validate dimension rules for city"):
-    valid_df, invalid_df, dq_metrics = validate_dim(
+    valid_df, invalid_df, dq_metrics = validate_table(
         schema_valid_df,
         rules=rules,
         mappings=mappings,
         keep_cols=[],    # 若 bronze 有其他你想保留的欄位
         run_id=run_id,
+        fk_refs={}
     )
 
     logger.info(f"DQ metrics (city dim) | {dq_metrics}")
