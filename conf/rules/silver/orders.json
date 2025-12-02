@@ -8,5 +8,26 @@
   "length_between": {"order_id": [1, 14], "store_id": [1, 1], "source": [1, 5]},
   "trim": ["order_id", "store_id", "user_id", "source"],
   "upper": ["store_id"],
-  "deduplicate_on": ["order_id"]
+  "deduplicate_on": ["order_id"],
+  "numeric_between": {"qty": [1, 10], "price": [0, 1000]},
+  "foreign_keys": [
+    {
+      "fk_cols": ["store_id"],
+      "ref": "city",
+      "ref_cols": ["city"],
+      "error_code": "fk_store_id_missing"
+    },
+    {
+      "fk_cols": ["user_id"],
+      "ref": "users",
+      "ref_cols": ["user_id"],
+      "error_code": "fk_user_id_missing"
+    },
+    {
+      "fk_cols": ["source"],
+      "ref": "source",
+      "ref_cols": ["source"],
+      "error_code": "fk_source_missing"
+    }
+  ]
 }
