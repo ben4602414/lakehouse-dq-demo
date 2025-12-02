@@ -8,5 +8,14 @@
   "length_between": {"type": [1, 15]},
   "trim": ["type"],
   "upper": [],
-  "deduplicate_on": ["city"]
+  "deduplicate_on": ["coupon_id"],
+  "numeric_between": {},
+  "foreign_keys": [
+    {
+      "fk_cols": ["user_id"],
+      "ref": "users",
+      "ref_cols": ["user_id"],
+      "error_code": "fk_user_id_missing"
+    }
+  ]
 }

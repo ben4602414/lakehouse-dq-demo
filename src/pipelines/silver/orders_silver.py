@@ -12,12 +12,12 @@ from src.utils.metrics_utils import metrics_dict_to_df
 from src.spark_session import get_spark, job_group
 
 # --------------------------------------------------------
-# 1️⃣ 初始化 Logger
+# 1) 初始化 Logger
 # --------------------------------------------------------
 logger = get_logger(__name__, log_filename="silver_orders.log")
 
 # --------------------------------------------------------
-# 2️⃣ 初始化 Spark
+# 2) 初始化 Spark
 # --------------------------------------------------------
 pipeline_name = "silver_orders"
 table_name = "fact_orders"
@@ -33,7 +33,7 @@ app_id = spark.sparkContext.applicationId
 logger.info(f"Spark initialized | app_id={app_id}")
 
 # --------------------------------------------------------
-# 3️⃣ 路徑設定
+# 3) 路徑設定
 # --------------------------------------------------------
 root = Path(__file__).resolve().parents[3]
 
@@ -60,7 +60,7 @@ logger.info(
 )
 
 # --------------------------------------------------------
-# 4️⃣ 讀 bronze（Parquet）
+# 4) 讀 bronze（Parquet）
 # --------------------------------------------------------
 with job_group(spark, "read_bronze_orders", "Read bronze orders parquet"):
     bronze_df_all = spark.read.format("parquet").load(bronze_dir)
@@ -94,7 +94,7 @@ bronze_df = bronze_df_all.filter(f.col("_ingested_dt") == latest_dt).drop("_inge
 logger.info(f"Latest bronze orders | rows={bronze_df.count()}")
 
 # --------------------------------------------------------
-# 5️⃣ 讀取 schema 定義，執行 schema 驗證（不含 enum）
+# 5) 讀取 schema 定義，執行 schema 驗證（不含 enum）
 # --------------------------------------------------------
 with open(schema_path, "r", encoding="utf-8") as f_schema:
     schema_def = json.load(f_schema)
@@ -120,13 +120,13 @@ with job_group(spark, "schema_validation_orders", "Validate schema for orders di
         raise ValueError(f"Schema validation failed for orders, run_id={run_id}")
 
 # --------------------------------------------------------
-# 6️⃣ 讀取維度規則（validate_dim）
+# 6) 讀取維度規則（validate_dim）
 # --------------------------------------------------------
 with open(rules_path, "r", encoding="utf-8") as f_rules:
     rules = json.load(f_rules)
 
 # --------------------------------------------------------
-# 5️⃣ 讀取 FK 參考表（city / channel / gender）
+# 7) 讀取 FK 參考表（city / users / source）
 # --------------------------------------------------------
 with job_group(spark, "read_fk_dims_for_orders", "Read FK reference dims for orders"):
     dim_city_df = spark.read.format("delta").load(dim_city_path.as_posix())
@@ -146,7 +146,7 @@ with job_group(spark, "read_fk_dims_for_orders", "Read FK reference dims for ord
     }
 
 # --------------------------------------------------------
-# 7️⃣ 跑 validate_table：資料品質檢查 / 分流
+# 8) 跑 validate_table：資料品質檢查 / 分流
 # --------------------------------------------------------
 with job_group(spark, "dq_validate_fact_orders", "Validate dimension rules for orders"):
     valid_df, invalid_df, dq_metrics = validate_table(
@@ -162,14 +162,14 @@ with job_group(spark, "dq_validate_fact_orders", "Validate dimension rules for o
     print("[dq metrics]", dq_metrics)
 
 # --------------------------------------------------------
-# 8️⃣ 不良品寫 quarantine
+# 9) 不良品寫 quarantine
 # --------------------------------------------------------
 with job_group(spark, "write_orders_quarantine", "Write invalid orders records to quarantine"):
     invalid_df.write.format("delta").mode("append").save(invalid_path)
     logger.info(f"Invalid orders rows written to {invalid_path}")
 
 # --------------------------------------------------------
-# 9️⃣ 良品 upsert 到 silver 維度
+# 10) 良品 upsert 到 silver 維度
 # --------------------------------------------------------
 with job_group(spark, "upsert_orders_silver", "Upsert valid orders dimension into silver layer"):
     src_df = valid_df
@@ -177,7 +177,7 @@ with job_group(spark, "upsert_orders_silver", "Upsert valid orders dimension int
         tgt = DeltaTable.forPath(spark, silver_dir)
         (
             tgt.alias("t")
-            .merge(valid_df.alias("s"), "t.user_id = s.user_id")
+            .merge(valid_df.alias("s"), "t.order_id = s.order_id")
             .whenMatchedUpdate(
                 set={
                     "city": "s.city",
@@ -189,7 +189,7 @@ with job_group(spark, "upsert_orders_silver", "Upsert valid orders dimension int
             )
             .whenNotMatchedInsert(
                 values={
-                    "user_id": "s.user_id",
+                    "order_id": "s.order_id",
                     "city": "s.city",
                     "channel": "s.channel",
                     "gender": "s.gender",
@@ -211,7 +211,7 @@ with job_group(spark, "upsert_orders_silver", "Upsert valid orders dimension int
         logger.info(f"Created new orders dim Delta table | path={silver_dir}")
 
 # --------------------------------------------------------
-# 🔟 schema + dimension DQ metrics 寫入同一張 metrics 表
+# 11) schema + dimension DQ metrics 寫入同一張 metrics 表
 # --------------------------------------------------------
 with job_group(spark, "write_orders_metrics", "Write schema & DQ metrics for orders"):
     schema_metrics_df = metrics_dict_to_df(
