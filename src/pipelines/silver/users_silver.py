@@ -177,18 +177,22 @@ with job_group(spark, "upsert_users_silver", "Upsert valid users dimension into 
         tgt = DeltaTable.forPath(spark, silver_dir)
         (
             tgt.alias("t")
-            .merge(valid_df.alias("s"), "t.users = s.users")
+            .merge(valid_df.alias("s"), "t.user_id = s.user_id")
             .whenMatchedUpdate(
                 set={
-                    "users_name": "s.users_name",
+                    "city": "s.city",
+                    "channel": "s.channel",
+                    "gender": "s.gender",
                     "_run_id": "s._run_id",
                     "updated_at": "current_timestamp()",
                 }
             )
             .whenNotMatchedInsert(
                 values={
-                    "users": "s.users",
-                    "users_name": "s.users_name",
+                    "user_id": "s.user_id",
+                    "city": "s.city",
+                    "channel": "s.channel",
+                    "gender": "s.gender",
                     "_run_id": "s._run_id",
                     "created_at": "current_timestamp()",
                     "updated_at": "current_timestamp()",
