@@ -8,9 +8,9 @@
     {"name": "is_holiday", "type": "string", "nullable": true, "metadata": {}},
     {"name": "remark", "type": "string", "nullable": true, "metadata": {}},
     {"name": "dt", "type": "date", "nullable": true, "metadata": {}},
-    {"name": "year", "type": "integer", "nullable": true, "metadata": {}},
-    {"name": "month", "type": "integer", "nullable": true, "metadata": {}},
-    {"name": "day", "type": "integer", "nullable": true, "metadata": {}},
+    {"name": "year", "type": "int", "nullable": true, "metadata": {}},
+    {"name": "month", "type": "int", "nullable": true, "metadata": {}},
+    {"name": "day", "type": "int", "nullable": true, "metadata": {}},
     {"name": "_run_id", "type": "string", "nullable": true, "metadata": {}},
     {"name": "_ingested_at", "type": "timestamp", "nullable": true, "metadata": {}}
   ],
