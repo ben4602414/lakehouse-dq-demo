@@ -1,7 +1,7 @@
 from pathlib import Path
 import json
 import os
-from pyspark.sql.types import StructType
+from pyspark.sql.types import StructType, DecimalType
 from pyspark.sql.functions import to_timestamp, to_date
 from pyspark.sql import functions as f
 from src.spark_session import get_spark, job_group
@@ -68,12 +68,16 @@ with job_group(spark, "read_raw", "Read raw CSV with schema (coupon_redemptions)
 # --------------------------------------------------------
 # 6️⃣ 清理與轉換
 # --------------------------------------------------------
-with job_group(spark, "transform", "Cast redeemed_at→timestamp, derive dt"):
+with job_group(spark, "transform", "Cast redeemed_at→timestamp, derive dt, cast discount_amount→decimal"):
     try:
-        logger.info("Transforming dataframe: casting redeemed_at → timestamp, adding dt")
+        logger.info("Transforming dataframe: casting redeemed_at → timestamp, adding dt and casting discount_amount → decimal")
         df = (
             df.withColumn("redeemed_at", to_timestamp("redeemed_at"))
               .withColumn("redeemed_dt", to_date("redeemed_at"))
+              .withColumn(
+                  "discount_amount",
+                  df["discount_amount"].cast(DecimalType(10, 2))
+              )
         )
         logger.info("Data transformation complete")
     except Exception as e:

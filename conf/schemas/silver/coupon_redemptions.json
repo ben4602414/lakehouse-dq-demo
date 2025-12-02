@@ -8,7 +8,7 @@
     {"name": "order_id", "type": "string", "nullable": true, "metadata": {}},
     {"name": "user_id", "type": "string", "nullable": true, "metadata": {}},
     {"name": "redeemed_at", "type": "timestamp", "nullable": true, "metadata": {}},
-    {"name": "discount_amount", "type": "string", "nullable": true, "metadata": {}},
+    {"name": "discount_amount", "type": "decimal(10,2)", "nullable": true, "metadata": {}},
     {"name": "redeemed_dt", "type": "date", "nullable": true, "metadata": {}},
     {"name": "_run_id", "type": "string", "nullable": true, "metadata": {}},
     {"name": "_ingested_at", "type": "timestamp", "nullable": true, "metadata": {}}

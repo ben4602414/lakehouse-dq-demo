@@ -8,5 +8,26 @@
   "length_between": {},
   "trim": ["redemption_id", "coupon_id", "order_id", "user_id"],
   "upper": [],
-  "deduplicate_on": ["redemption_id"]
+  "deduplicate_on": ["redemption_id"],
+  "numeric_between": {"discount_amount": [0, 10000000000]},
+  "foreign_keys": [
+    {
+      "fk_cols": ["coupon_id"],
+      "ref": "coupons",
+      "ref_cols": ["coupon_id"],
+      "error_code": "fk_coupon_id_missing"
+    },
+    {
+      "fk_cols": ["order_id"],
+      "ref": "orders",
+      "ref_cols": ["order_id"],
+      "error_code": "fk_order_id_missing"
+    },
+    {
+      "fk_cols": ["user_id"],
+      "ref": "users",
+      "ref_cols": ["user_id"],
+      "error_code": "fk_user_id_missing"
+    }
+  ]
 }
