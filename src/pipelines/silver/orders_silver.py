@@ -45,8 +45,8 @@ silver_dir = str(root / "data" / "silver" / "fact_orders")
 invalid_path = str(root / "data" / "silver" / "_quarantine" / "fact_orders")
 metrics_dir = str(root / "data" / "silver" / "_dq_metrics" / "fact_orders")
 schema_error_path = str(root / "data" / "silver_quarantine" / "fact_orders_schema_invalid")
-# FK 參考表（dim_city, fact_users, dim_source）的路徑
-dim_city_path    = root / "data" / "silver" / "dim_city"
+# FK 參考表（dim_store, fact_users, dim_source）的路徑
+dim_store_path    = root / "data" / "silver" / "dim_store"
 fact_users_path = root / "data" / "silver" / "fact_users"
 dim_source_path  = root / "data" / "silver" / "dim_source"
 
@@ -55,7 +55,7 @@ logger.info(
     f"rules_path={rules_path}, "
     f"bronze_dir={bronze_dir}, silver_dir={silver_dir}, "
     f"invalid_path={invalid_path}, metrics_dir={metrics_dir},"
-    f"dim_city_path={dim_city_path}, fact_users_path={fact_users_path},"
+    f"dim_store_path={dim_store_path}, fact_users_path={fact_users_path},"
     f"dim_source_path={dim_source_path}"
 )
 
@@ -126,21 +126,21 @@ with open(rules_path, "r", encoding="utf-8") as f_rules:
     rules = json.load(f_rules)
 
 # --------------------------------------------------------
-# 7) 讀取 FK 參考表（city / users / source）
+# 7) 讀取 FK 參考表（store / users / source）
 # --------------------------------------------------------
 with job_group(spark, "read_fk_dims_for_orders", "Read FK reference dims for orders"):
-    dim_city_df = spark.read.format("delta").load(dim_city_path.as_posix())
+    dim_store_df = spark.read.format("delta").load(dim_store_path.as_posix())
     fact_users_df = spark.read.format("delta").load(fact_users_path.as_posix())
     dim_source_df = spark.read.format("delta").load(dim_source_path.as_posix())
 
     # 只保留 FK 需要的欄位
-    dim_city_df    = dim_city_df.select("city").dropDuplicates()
+    dim_store_df    = dim_store_df.select("store_id").dropDuplicates()
     fact_users_df = fact_users_df.select("user_id").dropDuplicates()
     dim_source_df  = dim_source_df.select("source").dropDuplicates()
 
     # 🔑 key 一定要跟 rules["foreign_keys"][*]["ref"] 對得上
     fk_refs = {
-        "city": dim_city_df,
+        "store": dim_store_df,
         "users": fact_users_df,
         "source": dim_source_df,
     }

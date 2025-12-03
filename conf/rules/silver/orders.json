@@ -13,8 +13,8 @@
   "foreign_keys": [
     {
       "fk_cols": ["store_id"],
-      "ref": "city",
-      "ref_cols": ["city"],
+      "ref": "store",
+      "ref_cols": ["store_id"],
       "error_code": "fk_store_id_missing"
     },
     {
