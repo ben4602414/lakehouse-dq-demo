@@ -1,0 +1,18 @@
+{
+  "mapping_name": "store",
+  "mapping_version": "1.0.0",
+  "layer": "silver",
+  "fields": {
+    "store_id": {
+        "target_col": "store_name",
+        "map": {
+          "A": "台北店", 
+          "B": "新北店",
+          "C": "桃園店", 
+          "D": "台中店",
+          "E": "台南店", 
+          "F": "高雄店"
+        }
+    }
+  }
+}

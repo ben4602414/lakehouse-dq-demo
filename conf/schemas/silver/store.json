@@ -1,0 +1,12 @@
+{
+  "schema_name": "store",
+  "schema_version": "1.0.0",
+  "layer": "silver",
+  "fields": [
+    {"name": "store_id", "type": "string", "nullable": true, "metadata": {}},
+    {"name": "store_name", "type": "string", "nullable": true, "metadata": {}},
+    {"name": "_run_id", "type": "string", "nullable": true, "metadata": {}},
+    {"name": "_ingested_at", "type": "timestamp", "nullable": true, "metadata": {}}
+  ],
+  "type": "struct"
+}

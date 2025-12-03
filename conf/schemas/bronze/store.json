@@ -1,0 +1,10 @@
+{
+  "schema_name": "store",
+  "schema_version": "1.0.0",
+  "layer": "bronze",
+  "fields": [
+    {"name": "store_id", "type": "string", "nullable": true, "metadata": {}},
+    {"name": "store_name", "type": "string", "nullable": true, "metadata": {}}
+  ],
+  "type": "struct"
+}
