@@ -13,7 +13,7 @@ def gen_orders(out_dir: Path, start: datetime, days: int, rows_per_day: int):
         f = out_dir / f"orders_{day.strftime('%Y-%m-%d')}.csv"
         with open(f, "w", newline="", encoding="utf-8") as fp:
             w = csv.writer(fp)
-            w.writerow(["order_id", "store_id", "user_id", "qty", "price", "ts", "source"])
+            w.writerow(["order_id", "store_id", "user_id", "qty", "total_amount", "ts", "source"])
 
             for i in range(rows_per_day):
                 # 每天從 00001 開始
@@ -29,11 +29,11 @@ def gen_orders(out_dir: Path, start: datetime, days: int, rows_per_day: int):
 
                 # 數量與價格可依需要調整分佈
                 qty = random.randint(1, 5)
-                price = random.choice([29.0, 35.0, 59.0, 79.0, 120.0])
+                total_amount = random.choice([129, 535, 589, 379, 420])
 
                 src = random.choice(sources)
 
-                w.writerow([oid, store_id, user_id, qty, price, ts.isoformat(), src])
+                w.writerow([oid, store_id, user_id, qty, total_amount, ts.isoformat(), src])
 
 if __name__ == "__main__":
     start = datetime(2025, 10, 16)

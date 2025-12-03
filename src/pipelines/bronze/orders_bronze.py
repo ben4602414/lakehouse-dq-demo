@@ -68,12 +68,14 @@ with job_group(spark, "read_raw", "Read raw CSV with schema (orders)"):
 # --------------------------------------------------------
 # 6️⃣ 清理與轉換
 # --------------------------------------------------------
-with job_group(spark, "transform", "Cast ts→timestamp, derive dt"):
+with job_group(spark, "transform", "Cast ts→timestamp, derive dt, cast qty & total_amount"):
     try:
-        logger.info("Transforming dataframe: casting ts → timestamp, adding dt")
+        logger.info("Transforming dataframe: casting ts → timestamp, adding dt, casting qty & total_amount")
         df = (
             df.withColumn("ts", to_timestamp("ts"))
               .withColumn("dt", to_date("ts"))
+              .withColumn("qty", f.col("qty").cast("int"))
+              .withColumn("total_amount", f.col("total_amount").cast("int"))
         )
         logger.info("Data transformation complete")
     except Exception as e:

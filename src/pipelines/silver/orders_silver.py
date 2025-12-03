@@ -180,9 +180,13 @@ with job_group(spark, "upsert_orders_silver", "Upsert valid orders dimension int
             .merge(valid_df.alias("s"), "t.order_id = s.order_id")
             .whenMatchedUpdate(
                 set={
-                    "city": "s.city",
-                    "channel": "s.channel",
-                    "gender": "s.gender",
+                    "store_id": "s.store_id",
+                    "user_id": "s.user_id",
+                    "qty": "s.qty",
+                    "total_amount": "s.total_amount",
+                    "timestamp ": "s.timestamp ",
+                    "source": "s.source",
+                    "dt": "s.dt",
                     "_run_id": "s._run_id",
                     "updated_at": "current_timestamp()",
                 }
@@ -190,9 +194,13 @@ with job_group(spark, "upsert_orders_silver", "Upsert valid orders dimension int
             .whenNotMatchedInsert(
                 values={
                     "order_id": "s.order_id",
-                    "city": "s.city",
-                    "channel": "s.channel",
-                    "gender": "s.gender",
+                    "store_id": "s.store_id",
+                    "user_id": "s.user_id",
+                    "qty": "s.qty",
+                    "total_amount": "s.total_amount",
+                    "timestamp ": "s.timestamp ",
+                    "source": "s.source",
+                    "dt": "s.dt",
                     "_run_id": "s._run_id",
                     "created_at": "current_timestamp()",
                     "updated_at": "current_timestamp()",
