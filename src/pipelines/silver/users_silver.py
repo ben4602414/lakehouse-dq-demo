@@ -134,9 +134,9 @@ with job_group(spark, "read_fk_dims_for_users", "Read FK reference dims for user
     dim_gender_df = spark.read.format("delta").load(dim_gender_path.as_posix())
 
     # 只保留 FK 需要的欄位
-    dim_city_df    = dim_city_df.select("city").dropDuplicates()
-    dim_channel_df = dim_channel_df.select("channel").dropDuplicates()
-    dim_gender_df  = dim_gender_df.select("gender").dropDuplicates()
+    dim_city_df    = dim_city_df.select("city_id").dropDuplicates()
+    dim_channel_df = dim_channel_df.select("channel_id").dropDuplicates()
+    dim_gender_df  = dim_gender_df.select("gender_id").dropDuplicates()
 
     # 🔑 key 一定要跟 rules["foreign_keys"][*]["ref"] 對得上
     fk_refs = {
@@ -180,9 +180,9 @@ with job_group(spark, "upsert_users_silver", "Upsert valid users dimension into 
             .merge(valid_df.alias("s"), "t.user_id = s.user_id")
             .whenMatchedUpdate(
                 set={
-                    "city": "s.city",
-                    "channel": "s.channel",
-                    "gender": "s.gender",
+                    "city_id": "s.city_id",
+                    "channel_id": "s.channel_id",
+                    "gender_id": "s.gender_id",
                     "_run_id": "s._run_id",
                     "updated_at": "current_timestamp()",
                 }
@@ -190,9 +190,9 @@ with job_group(spark, "upsert_users_silver", "Upsert valid users dimension into 
             .whenNotMatchedInsert(
                 values={
                     "user_id": "s.user_id",
-                    "city": "s.city",
-                    "channel": "s.channel",
-                    "gender": "s.gender",
+                    "city_id": "s.city_id",
+                    "channel_id": "s.channel_id",
+                    "gender_id": "s.gender_id",
                     "_run_id": "s._run_id",
                     "created_at": "current_timestamp()",
                     "updated_at": "current_timestamp()",

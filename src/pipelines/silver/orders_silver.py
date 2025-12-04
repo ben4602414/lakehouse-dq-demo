@@ -136,7 +136,7 @@ with job_group(spark, "read_fk_dims_for_orders", "Read FK reference dims for ord
     # 只保留 FK 需要的欄位
     dim_store_df    = dim_store_df.select("store_id").dropDuplicates()
     fact_users_df = fact_users_df.select("user_id").dropDuplicates()
-    dim_source_df  = dim_source_df.select("source").dropDuplicates()
+    dim_source_df  = dim_source_df.select("source_id").dropDuplicates()
 
     # 🔑 key 一定要跟 rules["foreign_keys"][*]["ref"] 對得上
     fk_refs = {
@@ -185,7 +185,7 @@ with job_group(spark, "upsert_orders_silver", "Upsert valid orders dimension int
                     "qty": "s.qty",
                     "total_amount": "s.total_amount",
                     "timestamp ": "s.timestamp ",
-                    "source": "s.source",
+                    "source_id": "s.source_id",
                     "dt": "s.dt",
                     "_run_id": "s._run_id",
                     "updated_at": "current_timestamp()",
@@ -199,7 +199,7 @@ with job_group(spark, "upsert_orders_silver", "Upsert valid orders dimension int
                     "qty": "s.qty",
                     "total_amount": "s.total_amount",
                     "timestamp ": "s.timestamp ",
-                    "source": "s.source",
+                    "source_id": "s.source_id",
                     "dt": "s.dt",
                     "_run_id": "s._run_id",
                     "created_at": "current_timestamp()",

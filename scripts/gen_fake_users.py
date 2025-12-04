@@ -22,7 +22,7 @@ def gen_users(out_dir: Path, total_users: int = 5000, seed: int | None = 42):
 
     with open(f, "w", newline="", encoding="utf-8") as fp:
         w = csv.writer(fp)
-        w.writerow(["user_id", "city", "channel", "gender"])
+        w.writerow(["user_id", "city_id", "channel_id", "gender_id"])
 
         for uid in range(1, total_users + 1):
             city = random.choice(cities)

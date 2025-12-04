@@ -155,7 +155,7 @@ with job_group(spark, "upsert_channel_silver", "Upsert valid channel dimension i
         tgt = DeltaTable.forPath(spark, silver_dir)
         (
             tgt.alias("t")
-            .merge(valid_df.alias("s"), "t.channel = s.channel")
+            .merge(valid_df.alias("s"), "t.channel_id = s.channel_id")
             .whenMatchedUpdate(
                 set={
                     "channel_description": "s.channel_description",
@@ -165,7 +165,7 @@ with job_group(spark, "upsert_channel_silver", "Upsert valid channel dimension i
             )
             .whenNotMatchedInsert(
                 values={
-                    "channel": "s.channel",
+                    "channel_id": "s.channel_id",
                     "channel_description": "s.channel_description",
                     "_run_id": "s._run_id",
                     "created_at": "current_timestamp()",

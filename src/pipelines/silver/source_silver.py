@@ -155,7 +155,7 @@ with job_group(spark, "upsert_source_silver", "Upsert valid source dimension int
         tgt = DeltaTable.forPath(spark, silver_dir)
         (
             tgt.alias("t")
-            .merge(valid_df.alias("s"), "t.source = s.source")
+            .merge(valid_df.alias("s"), "t.source_id = s.source_id")
             .whenMatchedUpdate(
                 set={
                     "source_description": "s.source_description",
@@ -165,7 +165,7 @@ with job_group(spark, "upsert_source_silver", "Upsert valid source dimension int
             )
             .whenNotMatchedInsert(
                 values={
-                    "source": "s.source",
+                    "source_id": "s.source_id",
                     "source_description": "s.source_description",
                     "_run_id": "s._run_id",
                     "created_at": "current_timestamp()",

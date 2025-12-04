@@ -3,7 +3,7 @@
   "mapping_version": "1.0.0",
   "layer": "silver",
   "fields": {
-    "gender": {
+    "gender_id": {
         "target_col": "gender_name",
         "map": {"F": "女", "M": "男"}
     }

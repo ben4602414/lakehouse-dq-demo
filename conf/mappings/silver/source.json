@@ -3,7 +3,7 @@
   "mapping_version": "1.0.0",
   "layer": "silver",
   "fields": {
-    "source": {
+    "source_id": {
         "target_col": "source_description",
         "map": {
           "APP": "APP付款",

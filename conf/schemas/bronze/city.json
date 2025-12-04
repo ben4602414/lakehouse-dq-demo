@@ -3,7 +3,7 @@
   "schema_version": "1.0.0",
   "layer": "bronze",
   "fields": [
-    {"name": "city", "type": "string", "nullable": true, "metadata": {}},
+    {"name": "city_id", "type": "string", "nullable": true, "metadata": {}},
     {"name": "city_name", "type": "string", "nullable": true, "metadata": {}}
   ],
   "type": "struct"

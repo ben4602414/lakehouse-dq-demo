@@ -3,10 +3,10 @@
   "rule_version": "1.0.0",
   "layer": "silver",
   "primary_key": ["order_id"],
-  "not_null": ["order_id", "store_id", "user_id", "qty", "total_amount", "ts", "source"],
-  "allowed_in": {"store_id": ["A", "B", "C", "D", "E", "F"], "source": ["APP", "Web", "POS"]},
-  "length_between": {"order_id": [1, 14], "store_id": [1, 1], "source": [1, 5]},
-  "trim": ["order_id", "store_id", "user_id", "source"],
+  "not_null": ["order_id", "store_id", "user_id", "qty", "total_amount", "ts", "source_id"],
+  "allowed_in": {"store_id": ["A", "B", "C", "D", "E", "F"], "source_id": ["APP", "Web", "POS"]},
+  "length_between": {"order_id": [1, 14], "store_id": [1, 1], "source_id": [1, 5]},
+  "trim": ["order_id", "store_id", "user_id", "source_id"],
   "upper": ["store_id"],
   "deduplicate_on": ["order_id"],
   "numeric_between": {"qty": [1, 10], "total_amount": [0, 1000]},
@@ -24,10 +24,10 @@
       "error_code": "fk_user_id_missing"
     },
     {
-      "fk_cols": ["source"],
+      "fk_cols": ["source_id"],
       "ref": "source",
-      "ref_cols": ["source"],
-      "error_code": "fk_source_missing"
+      "ref_cols": ["source_id"],
+      "error_code": "fk_source_id_missing"
     }
   ]
 }

@@ -5,33 +5,33 @@
   "primary_key": ["user_id"],
   "not_null": ["user_id"],
   "allowed_in": {
-    "city": ["A", "B", "C", "D", "E", "F"], 
-    "channel": ["Online", "Store"], 
-    "gender": ["F", "M"]
+    "city_id": ["A", "B", "C", "D", "E", "F"], 
+    "channel_id": ["Online", "Store"], 
+    "gender_id": ["F", "M"]
   },
-  "length_between": {"source": [1, 5], "city": [1, 1], "gender": [1, 1]},
-  "trim": ["source", "city", "gender"],
+  "length_between": {"channel_id": [1, 10], "city_id": [1, 1], "gender_id": [1, 1]},
+  "trim": ["channel_id", "city_id", "gender_id"],
   "upper": [],
   "deduplicate_on": ["user_id"],
   "numeric_between": {},
   "foreign_keys": [
     {
-      "fk_cols": ["city"],
+      "fk_cols": ["city_id"],
       "ref": "city",
-      "ref_cols": ["city"],
-      "error_code": "fk_city_missing"
+      "ref_cols": ["city_id"],
+      "error_code": "fk_city_id_missing"
     },
     {
-      "fk_cols": ["channel"],
+      "fk_cols": ["channel_id"],
       "ref": "channel",
-      "ref_cols": ["channel"],
-      "error_code": "fk_channel_missing"
+      "ref_cols": ["channel_id"],
+      "error_code": "fk_channel_id_missing"
     },
     {
-      "fk_cols": ["gender"],
+      "fk_cols": ["gender_id"],
       "ref": "gender",
-      "ref_cols": ["gender"],
-      "error_code": "fk_gender_missing"
+      "ref_cols": ["gender_id"],
+      "error_code": "fk_gender_id_missing"
     }
   ]
 }

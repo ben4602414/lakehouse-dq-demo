@@ -13,7 +13,7 @@ def gen_orders(out_dir: Path, start: datetime, days: int, rows_per_day: int):
         f = out_dir / f"orders_{day.strftime('%Y-%m-%d')}.csv"
         with open(f, "w", newline="", encoding="utf-8") as fp:
             w = csv.writer(fp)
-            w.writerow(["order_id", "store_id", "user_id", "qty", "total_amount", "ts", "source"])
+            w.writerow(["order_id", "store_id", "user_id", "qty", "total_amount", "ts", "source_id"])
 
             for i in range(rows_per_day):
                 # 每天從 00001 開始

@@ -155,7 +155,7 @@ with job_group(spark, "upsert_gender_silver", "Upsert valid gender dimension int
         tgt = DeltaTable.forPath(spark, silver_dir)
         (
             tgt.alias("t")
-            .merge(valid_df.alias("s"), "t.gender = s.gender")
+            .merge(valid_df.alias("s"), "t.gender_id = s.gender_id")
             .whenMatchedUpdate(
                 set={
                     "gender_name": "s.gender_name",
@@ -165,7 +165,7 @@ with job_group(spark, "upsert_gender_silver", "Upsert valid gender dimension int
             )
             .whenNotMatchedInsert(
                 values={
-                    "gender": "s.gender",
+                    "gender_id": "s.gender_id",
                     "gender_name": "s.gender_name",
                     "_run_id": "s._run_id",
                     "created_at": "current_timestamp()",

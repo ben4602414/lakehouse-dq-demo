@@ -3,7 +3,7 @@
   "schema_version": "1.0.0",
   "layer": "bronze",
   "fields": [
-    {"name": "gender", "type": "string", "nullable": true, "metadata": {}},
+    {"name": "gender_id", "type": "string", "nullable": true, "metadata": {}},
     {"name": "gender_name", "type": "string", "nullable": true, "metadata": {}}
   ],
   "type": "struct"

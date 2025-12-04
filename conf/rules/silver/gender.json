@@ -2,11 +2,11 @@
   "rule_name": "gender",
   "rule_version": "1.0.0",
   "layer": "silver",
-  "primary_key": ["gender"],
-  "not_null": ["gender", "gender_name"],
-  "allowed_in": {"gender": ["F", "M"]},
-  "length_between": {"gender": [1, 1], "gender_name": [1, 10]},
-  "trim": ["gender", "gender_name"],
-  "upper": ["gender"],
-  "deduplicate_on": ["gender"]
+  "primary_key": ["gender_id"],
+  "not_null": ["gender_id", "gender_name"],
+  "allowed_in": {"gender_id": ["F", "M"]},
+  "length_between": {"gender_id": [1, 1], "gender_name": [1, 10]},
+  "trim": ["gender_id", "gender_name"],
+  "upper": ["gender_id"],
+  "deduplicate_on": ["gender_id"]
 }

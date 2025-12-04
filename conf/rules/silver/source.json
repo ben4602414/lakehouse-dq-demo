@@ -2,11 +2,11 @@
   "rule_name": "source",
   "rule_version": "1.0.0",
   "layer": "silver",
-  "primary_key": ["source"],
-  "not_null": ["source", "source_description"],
-  "allowed_in": {"source": ["APP", "Web", "POS"]},
-  "length_between": {"source": [1, 5], "source_description": [1, 10]},
-  "trim": ["source", "source_description"],
+  "primary_key": ["source_id"],
+  "not_null": ["source_id", "source_description"],
+  "allowed_in": {"source_id": ["APP", "Web", "POS"]},
+  "length_between": {"source_id": [1, 5], "source_description": [1, 10]},
+  "trim": ["source_id", "source_description"],
   "upper": [],
-  "deduplicate_on": ["source"]
+  "deduplicate_on": ["source_id"]
 }

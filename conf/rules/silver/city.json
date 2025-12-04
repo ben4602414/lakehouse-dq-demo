@@ -2,11 +2,11 @@
   "rule_name": "city",
   "rule_version": "1.0.0",
   "layer": "silver",
-  "primary_key": ["city"],
-  "not_null": ["city", "city_name"],
-  "allowed_in": {"city": ["A", "B", "C", "D", "E", "F"]},
-  "length_between": {"city": [1, 1], "city_name": [1, 5]},
-  "trim": ["city", "city_name"],
-  "upper": ["city"],
-  "deduplicate_on": ["city"]
+  "primary_key": ["city_id"],
+  "not_null": ["city_id", "city_name"],
+  "allowed_in": {"city_id": ["A", "B", "C", "D", "E", "F"]},
+  "length_between": {"city_id": [1, 1], "city_name": [1, 5]},
+  "trim": ["city_id", "city_name"],
+  "upper": ["city_id"],
+  "deduplicate_on": ["city_id"]
 }

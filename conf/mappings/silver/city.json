@@ -3,7 +3,7 @@
   "mapping_version": "1.0.0",
   "layer": "silver",
   "fields": {
-    "city": {
+    "city_id": {
         "target_col": "city_name",
         "map": {
           "A": "台北", 

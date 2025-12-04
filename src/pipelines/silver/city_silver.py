@@ -155,7 +155,7 @@ with job_group(spark, "upsert_city_silver", "Upsert valid city dimension into si
         tgt = DeltaTable.forPath(spark, silver_dir)
         (
             tgt.alias("t")
-            .merge(valid_df.alias("s"), "t.city = s.city")
+            .merge(valid_df.alias("s"), "t.city_id = s.city_id")
             .whenMatchedUpdate(
                 set={
                     "city_name": "s.city_name",
@@ -165,7 +165,7 @@ with job_group(spark, "upsert_city_silver", "Upsert valid city dimension into si
             )
             .whenNotMatchedInsert(
                 values={
-                    "city": "s.city",
+                    "city_id": "s.city_id",
                     "city_name": "s.city_name",
                     "_run_id": "s._run_id",
                     "created_at": "current_timestamp()",
