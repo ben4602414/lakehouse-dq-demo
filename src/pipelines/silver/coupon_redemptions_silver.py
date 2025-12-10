@@ -178,22 +178,28 @@ with job_group(spark, "upsert_coupon_redemptions_silver", "Upsert valid coupon_r
         tgt = DeltaTable.forPath(spark, silver_dir)
         (
             tgt.alias("t")
-            .merge(valid_df.alias("s"), "t.order_id = s.order_id")
+            .merge(valid_df.alias("s"), "t.redemption_id = s.redemption_id")
             .whenMatchedUpdate(
                 set={
-                    "city": "s.city",
-                    "channel": "s.channel",
-                    "gender": "s.gender",
+                    "coupon_id": "s.coupon_id",
+                    "order_id": "s.order_id",
+                    "user_id": "s.user_id",
+                    "redeemed_at": "s.redeemed_at",
+                    "discount_amount": "s.discount_amount",
+                    "redeemed_dt": "s.redeemed_dt",
                     "_run_id": "s._run_id",
                     "updated_at": "current_timestamp()",
                 }
             )
             .whenNotMatchedInsert(
                 values={
+                    "redemption_id": "s.redemption_id",
+                    "coupon_id": "s.coupon_id",
                     "order_id": "s.order_id",
-                    "city": "s.city",
-                    "channel": "s.channel",
-                    "gender": "s.gender",
+                    "user_id": "s.user_id",
+                    "redeemed_at": "s.redeemed_at",
+                    "discount_amount": "s.discount_amount",
+                    "redeemed_dt": "s.redeemed_dt",
                     "_run_id": "s._run_id",
                     "created_at": "current_timestamp()",
                     "updated_at": "current_timestamp()",
