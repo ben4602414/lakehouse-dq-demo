@@ -1,5 +1,3 @@
-# src/pipelines/gold/orders_gold.py
-
 import os
 import json
 from pathlib import Path
@@ -17,13 +15,13 @@ from src.spark_session import get_spark, job_group
 # --------------------------------------------------------
 # 1️⃣ 初始化 Logger
 # --------------------------------------------------------
-logger = get_logger(__name__, log_filename="gold_orders.log")
+logger = get_logger(__name__, log_filename="gold_orders_transaction.log")
 
 # --------------------------------------------------------
 # 2️⃣ 基本設定
 # --------------------------------------------------------
-pipeline_name = "gold_orders"
-table_name = "fact_orders_gold"
+pipeline_name = "gold_orders_transaction"
+table_name = "fact_orders_transaction_gold"
 layer = "gold"
 
 run_id = generate_run_id(pipeline_name)
@@ -43,17 +41,17 @@ root = Path(__file__).resolve().parents[3]
 orders_silver_dir = str(root / "data" / "silver" / "fact_orders")
 coupon_redemptions_silver_dir = str(root / "data" / "silver" / "fact_coupon_redemptions")
 
-gold_orders_dir = str(root / "data" / "gold" / "fact_orders")
-invalid_path = str(root / "data" / "gold" / "_quarantine" / "fact_orders")
-metrics_dir = str(root / "data" / "gold" / "_dq_metrics" / "fact_orders")
+gold_orders_transaction_dir = str(root / "data" / "gold" / "fact_orders_transaction")
+invalid_path = str(root / "data" / "gold" / "_quarantine" / "fact_orders_transaction")
+metrics_dir = str(root / "data" / "gold" / "_dq_metrics" / "fact_orders_transaction")
 
-rules_path = root / "conf" / "rules" / "gold" / "orders_gold.json"
+rules_path = root / "conf" / "rules" / "gold" / "orders_transaction_gold.json"
 
 logger.info(
     f"Paths configured | "
     f"orders_silver_dir={orders_silver_dir}, "
     f"coupon_redemptions_silver_dir={coupon_redemptions_silver_dir}, "
-    f"gold_orders_dir={gold_orders_dir}, "
+    f"gold_orders_transaction_dir={gold_orders_transaction_dir}, "
     f"invalid_path={invalid_path}, metrics_dir={metrics_dir}, "
     f"rules_path={rules_path}"
 )
@@ -65,7 +63,7 @@ decimal_type = DecimalType(10, 2)
 # --------------------------------------------------------
 with open(rules_path, "r", encoding="utf-8") as f_rules:
     gold_rules = json.load(f_rules)
-logger.info(f"Gold rules loaded for orders: {gold_rules}")
+logger.info(f"Gold rules loaded for orders_transaction: {gold_rules}")
 
 # --------------------------------------------------------
 # 5️⃣ 讀取 Silver 層資料
@@ -139,27 +137,27 @@ with job_group(spark, "join_and_derive", "Join orders with total_discount_amount
 # --------------------------------------------------------
 # 8️⃣ Gold DQ：validate_gold_table
 # --------------------------------------------------------
-with job_group(spark, "dq_validate_gold_orders", "Gold DQ for orders"):
+with job_group(spark, "dq_validate_gold_orders_transaction", "Gold DQ for orders_transaction"):
     valid_df, invalid_df, dq_metrics = validate_gold_table(
         joined_df,
         rules=gold_rules,
         run_id=run_id,
     )
 
-    logger.info(f"Gold DQ metrics (orders) | {dq_metrics}")
+    logger.info(f"Gold DQ metrics (orders_transaction) | {dq_metrics}")
 
 # --------------------------------------------------------
 # 9️⃣ 不良品寫入 Gold _quarantine
 # --------------------------------------------------------
-with job_group(spark, "write_gold_quarantine", "Write invalid gold orders to quarantine"):
+with job_group(spark, "write_gold_quarantine", "Write invalid gold orders_transaction to quarantine"):
     invalid_cnt = invalid_df.count()
     if invalid_cnt > 0:
         invalid_df.write.format("delta").mode("append").save(invalid_path)
         logger.info(
-            f"Invalid gold orders rows written to {invalid_path} | rows={invalid_cnt}"
+            f"Invalid gold orders_transaction rows written to {invalid_path} | rows={invalid_cnt}"
         )
     else:
-        logger.info("No invalid rows found for gold orders")
+        logger.info("No invalid rows found for gold orders_transaction")
 
 # --------------------------------------------------------
 # 🔟 Critical DQ 判斷（決定要不要寫入 Gold table）
@@ -184,7 +182,7 @@ if abs(recon_diff) > 1.0:
 # --------------------------------------------------------
 # 1️⃣1️⃣ DQ_metrics 寫入 Gold _dq_metrics
 # --------------------------------------------------------
-with job_group(spark, "write_gold_metrics", "Write gold DQ metrics for orders"):
+with job_group(spark, "write_gold_metrics", "Write gold DQ metrics for orders_transaction"):
     dq_metrics_df = metrics_dict_to_df(
         spark,
         dq_metrics,
@@ -203,25 +201,25 @@ with job_group(spark, "write_gold_metrics", "Write gold DQ metrics for orders"):
 # --------------------------------------------------------
 # 1️⃣2️⃣ 良品寫入 Gold table
 # --------------------------------------------------------
-with job_group(spark, "write_gold_orders", "Write valid gold orders to Delta table"):
-    if DeltaTable.isDeltaTable(spark, gold_orders_dir):
-        logger.info(f"Overwriting existing gold orders table | path={gold_orders_dir}")
+with job_group(spark, "write_gold_orders_transaction", "Write valid gold orders_transaction to Delta table"):
+    if DeltaTable.isDeltaTable(spark, gold_orders_transaction_dir):
+        logger.info(f"Overwriting existing gold orders_transaction table | path={gold_orders_transaction_dir}")
         (
             valid_df
             .write
             .format("delta")
             .mode("overwrite")
             .option("overwriteSchema", "true")
-            .save(gold_orders_dir)
+            .save(gold_orders_transaction_dir)
         )
     else:
-        logger.info(f"Creating new gold orders table | path={gold_orders_dir}")
+        logger.info(f"Creating new gold orders_transaction table | path={gold_orders_transaction_dir}")
         (
             valid_df
             .write
             .format("delta")
             .mode("overwrite")
-            .save(gold_orders_dir)
+            .save(gold_orders_transaction_dir)
         )
 
 logger.info(f"Pipeline Finished: {pipeline_name}, run_id={run_id}")

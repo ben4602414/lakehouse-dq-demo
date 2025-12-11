@@ -1,5 +1,5 @@
 {
-    "rule_name": "orders",
+    "rule_name": "orders_transaction",
     "rule_version": "1.0.0",
     "layer": "gold",
     
