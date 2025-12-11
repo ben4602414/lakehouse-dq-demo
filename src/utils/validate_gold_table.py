@@ -119,12 +119,33 @@ def validate_gold_table(
     valid_df = df_err.filter(is_valid)
     invalid_df = df_err.filter(~is_valid)
 
-    # 加上 Gold 層自己的審計欄位
-    valid_df = valid_df.withColumn("gold_run_id", f.lit(run_id))
+    # ============================
+    #  VALID DF（覆蓋欄位 + 移除 raw/error 欄位）
+    # ============================
+    valid_df = (
+        valid_df
+        # 1. 覆蓋審計欄位
+        .withColumn("_run_id", f.lit(run_id))
+        .withColumn("created_at", f.current_timestamp())
+        .withColumn("updated_at", f.current_timestamp())
+    )
+
+    # 移除以 raw 結尾的欄位與 error_reasons
+    cols_to_drop = [c for c in valid_df.columns if c.endswith("_raw")] + ["error_reasons"]
+    valid_df = valid_df.drop(*cols_to_drop)
+
+    # ============================
+    #  INVALID DF（欄位改名 + 保留 error_reasons）
+    # ============================
     invalid_df = (
         invalid_df
+        # 1. 新增 gold 的欄位
         .withColumn("gold_run_id", f.lit(run_id))
         .withColumn("gold_checked_at", f.current_timestamp())
+        # 2. 原本的欄位改名
+        .withColumnRenamed("_run_id", "silver_run_id")
+        .withColumnRenamed("created_at", "silver_created_at")
+        .withColumnRenamed("updated_at", "silver_updated_at")
     )
 
     # --------------------------------------------------
