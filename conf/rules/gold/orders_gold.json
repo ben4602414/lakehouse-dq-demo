@@ -1,0 +1,49 @@
+{
+    "rule_name": "orders",
+    "rule_version": "1.0.0",
+    "layer": "gold",
+    
+    "primary_key": ["order_id"],
+
+    "not_null": ["order_id", "total_amount", "final_amount"],
+
+    "numeric_between": {
+    "total_amount": [0, 100000000],
+    "total_discount_amount": [0, 100000000],
+    "final_amount": [0, 100000000]
+    },
+
+    "row_custom": [
+    {
+        "expr": "total_discount_amount >= 0",
+        "error_code": "business_rule:discount_negative"
+    },
+    {
+        "expr": "total_discount_amount <= total_amount",
+        "error_code": "business_rule:discount_gt_total_amount"
+    },
+    {
+        "expr": "final_amount >= 0",
+        "error_code": "business_rule:final_amount_negative"
+    }
+    ],
+
+    "aggregates": [
+    {
+        "metric_name": "sum_total_amount",
+        "expr": "sum(total_amount)"
+    },
+    {
+        "metric_name": "sum_total_discount_amount",
+        "expr": "sum(total_discount_amount)"
+    },
+    {
+        "metric_name": "sum_final_amount",
+        "expr": "sum(final_amount)"
+    },
+    {
+        "metric_name": "recon_diff",
+        "expr": "sum(total_amount) - sum(total_discount_amount) - sum(final_amount)"
+    }
+    ]
+}
