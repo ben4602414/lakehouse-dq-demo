@@ -1,0 +1,21 @@
+{
+  "schema_name": "orders_transaction",
+  "schema_version": "1.0.0",
+  "layer": "gold",
+  "fields": [
+    {"name": "order_id", "type": "string", "nullable": true, "metadata": {}},
+    {"name": "store_id", "type": "string", "nullable": true, "metadata": {}},
+    {"name": "user_id", "type": "string", "nullable": true, "metadata": {}},
+    {"name": "qty", "type": "int", "nullable": true, "metadata": {}},
+    {"name": "total_amount", "type": "decimal(10,2)", "nullable": true, "metadata": {}},
+    {"name": "total_discount_amount", "type": "decimal(10,2)", "nullable": true, "metadata": {}},
+    {"name": "final_amount", "type": "decimal(10,2)", "nullable": true, "metadata": {}},
+    {"name": "ts", "type": "timestamp", "nullable": true, "metadata": {}},
+    {"name": "dt", "type": "date", "nullable": true, "metadata": {}},
+    {"name": "source_id", "type": "string", "nullable": true, "metadata": {}},
+    {"name": "_run_id", "type": "string", "nullable": true, "metadata": {}},
+    {"name": "created_at", "type": "timestamp", "nullable": true, "metadata": {}},
+    {"name": "updated_at", "type": "timestamp", "nullable": true, "metadata": {}}
+  ],
+  "type": "struct"
+}

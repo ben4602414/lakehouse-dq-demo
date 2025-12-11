@@ -8,17 +8,18 @@ from pyspark.sql.types import DecimalType
 
 from src.utils.logger import get_logger
 from src.utils.run_id import generate_run_id
+from src.utils.validate_schema import validate_schema
 from src.utils.metrics_utils import metrics_dict_to_df
 from src.utils.validate_gold_table import validate_gold_table
 from src.spark_session import get_spark, job_group
 
 # --------------------------------------------------------
-# 1️⃣ 初始化 Logger
+# 1) 初始化 Logger
 # --------------------------------------------------------
 logger = get_logger(__name__, log_filename="gold_orders_transaction.log")
 
 # --------------------------------------------------------
-# 2️⃣ 基本設定
+# 2) 基本設定
 # --------------------------------------------------------
 pipeline_name = "gold_orders_transaction"
 table_name = "fact_orders_transaction_gold"
@@ -34,16 +35,18 @@ app_id = spark.sparkContext.applicationId
 logger.info(f"Spark initialized | app_id={app_id}")
 
 # --------------------------------------------------------
-# 3️⃣ 路徑設定
+# 3) 路徑設定
 # --------------------------------------------------------
 root = Path(__file__).resolve().parents[3]
 
 orders_silver_dir = str(root / "data" / "silver" / "fact_orders")
 coupon_redemptions_silver_dir = str(root / "data" / "silver" / "fact_coupon_redemptions")
 
+schema_path = str(root / "conf" / "schemas" / "gold" / "orders_transaction.json")
 gold_orders_transaction_dir = str(root / "data" / "gold" / "fact_orders_transaction")
 invalid_path = str(root / "data" / "gold" / "_quarantine" / "fact_orders_transaction")
 metrics_dir = str(root / "data" / "gold" / "_dq_metrics" / "fact_orders_transaction")
+schema_error_path = str(root / "data" / "gold_quarantine" / "fact_orders_transaction_schema_invalid")
 
 rules_path = root / "conf" / "rules" / "gold" / "orders_transaction_gold.json"
 
@@ -59,14 +62,14 @@ logger.info(
 decimal_type = DecimalType(10, 2)
 
 # --------------------------------------------------------
-# 4️⃣ 讀取 Gold rules
+# 4) 讀取 Gold rules
 # --------------------------------------------------------
 with open(rules_path, "r", encoding="utf-8") as f_rules:
     gold_rules = json.load(f_rules)
 logger.info(f"Gold rules loaded for orders_transaction: {gold_rules}")
 
 # --------------------------------------------------------
-# 5️⃣ 讀取 Silver 層資料
+# 5) 讀取 Silver 層資料
 # --------------------------------------------------------
 with job_group(spark, "read_silver_orders", "Read orders & coupon_redemptions from silver"):
     orders_df = spark.read.format("delta").load(orders_silver_dir)
@@ -76,7 +79,7 @@ with job_group(spark, "read_silver_orders", "Read orders & coupon_redemptions fr
     logger.info(f"Loaded coupon_redemptions_silver | rows={coupon_df.count()}")
 
 # --------------------------------------------------------
-# 6️⃣ 聚合 coupon_redemptions → total_discount_amount
+# 6) 聚合 coupon_redemptions → total_discount_amount
 # --------------------------------------------------------
 with job_group(spark, "aggregate_coupons", "Aggregate coupons by order_id"):
     coupon_df = coupon_df.withColumn(
@@ -95,7 +98,7 @@ with job_group(spark, "aggregate_coupons", "Aggregate coupons by order_id"):
     logger.info("Aggregated total_discount_amount per order_id")
 
 # --------------------------------------------------------
-# 7️⃣ Join & final_amount 衍生
+# 7) Join & final_amount 衍生
 # --------------------------------------------------------
 with job_group(spark, "join_and_derive", "Join orders with total_discount_amount & derive final_amount"):
     orders_df = orders_df.withColumn(
@@ -135,7 +138,7 @@ with job_group(spark, "join_and_derive", "Join orders with total_discount_amount
     logger.info("Finished join & final_amount derivation")
 
 # --------------------------------------------------------
-# 8️⃣ Gold DQ：validate_gold_table
+# 8) Gold DQ：validate_gold_table
 # --------------------------------------------------------
 with job_group(spark, "dq_validate_gold_orders_transaction", "Gold DQ for orders_transaction"):
     valid_df, invalid_df, dq_metrics = validate_gold_table(
@@ -147,7 +150,7 @@ with job_group(spark, "dq_validate_gold_orders_transaction", "Gold DQ for orders
     logger.info(f"Gold DQ metrics (orders_transaction) | {dq_metrics}")
 
 # --------------------------------------------------------
-# 9️⃣ 不良品寫入 Gold _quarantine
+# 9) 不良品寫入 Gold _quarantine
 # --------------------------------------------------------
 with job_group(spark, "write_gold_quarantine", "Write invalid gold orders_transaction to quarantine"):
     invalid_cnt = invalid_df.count()
@@ -160,7 +163,7 @@ with job_group(spark, "write_gold_quarantine", "Write invalid gold orders_transa
         logger.info("No invalid rows found for gold orders_transaction")
 
 # --------------------------------------------------------
-# 🔟 Critical DQ 判斷（決定要不要寫入 Gold table）
+# 10) Critical DQ 判斷（決定要不要寫入 Gold table）
 # --------------------------------------------------------
 duplicate_order_count = 0.0
 recon_diff = dq_metrics.get("recon_diff", 0.0)
@@ -180,7 +183,7 @@ if abs(recon_diff) > 1.0:
     raise RuntimeError(msg)
 
 # --------------------------------------------------------
-# 1️⃣1️⃣ DQ_metrics 寫入 Gold _dq_metrics
+# 11) DQ_metrics 寫入 Gold _dq_metrics
 # --------------------------------------------------------
 with job_group(spark, "write_gold_metrics", "Write gold DQ metrics for orders_transaction"):
     dq_metrics_df = metrics_dict_to_df(
@@ -199,7 +202,33 @@ with job_group(spark, "write_gold_metrics", "Write gold DQ metrics for orders_tr
     )
 
 # --------------------------------------------------------
-# 1️⃣2️⃣ 良品寫入 Gold table
+# 12) 讀取 schema 定義，執行 schema 驗證（不含 enum）
+# --------------------------------------------------------
+with open(schema_path, "r", encoding="utf-8") as f_schema:
+    schema_def = json.load(f_schema)
+
+with job_group(spark, "schema_validation_orders", "Validate schema for orders_transaction dimension"):
+    schema_valid_df, schema_errors_df, schema_metrics = validate_schema(
+        valid_df,
+        schema_def=schema_def,
+        run_id=run_id,
+    )
+
+    logger.info(f"Schema validation metrics | {schema_metrics}")
+
+    # 若有 schema 錯誤，可選擇先落地，再決定是否 fail
+    if schema_metrics["schema_error_count"] > 0:
+        schema_errors_df.write.mode("append").parquet(schema_error_path)
+        logger.error(
+            f"Schema validation failed for orders_transaction | "
+            f"errors={schema_metrics['schema_error_count']} | "
+            f"run_id={run_id}"
+        )
+        # 這裡採取『直接 fail』策略，你也可以改成不 raise
+        raise ValueError(f"Schema validation failed for orders_transaction, run_id={run_id}")
+
+# --------------------------------------------------------
+# 13) 良品寫入 Gold table
 # --------------------------------------------------------
 with job_group(spark, "write_gold_orders_transaction", "Write valid gold orders_transaction to Delta table"):
     if DeltaTable.isDeltaTable(spark, gold_orders_transaction_dir):
