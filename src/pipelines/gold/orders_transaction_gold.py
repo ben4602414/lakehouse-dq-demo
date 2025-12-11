@@ -123,7 +123,7 @@ with job_group(spark, "join_and_derive", "Join orders with total_discount_amount
     joined_df = joined_df.withColumn(
         "total_discount_amount",
         f.coalesce(
-            f.col("total_discount_amount_raw"),
+            f.col("total_discount_amount_raw").cast(decimal_type),
             f.lit(0).cast(decimal_type)
         )
     )
@@ -207,7 +207,7 @@ with job_group(spark, "write_gold_metrics", "Write gold DQ metrics for orders_tr
 with open(schema_path, "r", encoding="utf-8") as f_schema:
     schema_def = json.load(f_schema)
 
-with job_group(spark, "schema_validation_orders", "Validate schema for orders_transaction dimension"):
+with job_group(spark, "schema_validation_orders", "Validate schema for orders_transaction"):
     schema_valid_df, schema_errors_df, schema_metrics = validate_schema(
         valid_df,
         schema_def=schema_def,
@@ -228,19 +228,49 @@ with job_group(spark, "schema_validation_orders", "Validate schema for orders_tr
         raise ValueError(f"Schema validation failed for orders_transaction, run_id={run_id}")
 
 # --------------------------------------------------------
-# 13) 良品寫入 Gold table
+# 13) 良品 UPSERT Gold table
 # --------------------------------------------------------
 with job_group(spark, "write_gold_orders_transaction", "Write valid gold orders_transaction to Delta table"):
     if DeltaTable.isDeltaTable(spark, gold_orders_transaction_dir):
-        logger.info(f"Overwriting existing gold orders_transaction table | path={gold_orders_transaction_dir}")
+        tgt = DeltaTable.forPath(spark, gold_orders_transaction_dir)
         (
-            valid_df
-            .write
-            .format("delta")
-            .mode("overwrite")
-            .option("overwriteSchema", "true")
-            .save(gold_orders_transaction_dir)
+            tgt.alias("t")
+            .merge(valid_df.alias("s"), "t.order_id = s.order_id")
+            .whenMatchedUpdate(
+                set={
+                    "store_id": "s.store_id",
+                    "user_id": "s.user_id",
+                    "qty": "s.qty",
+                    "total_amount": "s.total_amount",
+                    "total_discount_amount": "s.total_discount_amount",
+                    "final_amount": "s.final_amount",
+                    "ts": "s.ts",
+                    "source_id": "s.source_id",
+                    "dt": "s.dt",
+                    "_run_id": "s._run_id",
+                    "updated_at": "current_timestamp()",
+                }
+            )
+            .whenNotMatchedInsert(
+                values={
+                    "order_id": "s.order_id",
+                    "store_id": "s.store_id",
+                    "user_id": "s.user_id",
+                    "qty": "s.qty",
+                    "total_amount": "s.total_amount",
+                    "total_discount_amount": "s.total_discount_amount",
+                    "final_amount": "s.final_amount",
+                    "ts": "s.ts",
+                    "source_id": "s.source_id",
+                    "dt": "s.dt",
+                    "_run_id": "s._run_id",
+                    "created_at": "s.created_at",
+                    "updated_at": "s.updated_at",
+                }
+            )
+            .execute()
         )
+        logger.info(f"Upserted orders_transaction fact into existing Delta table | path={gold_orders_transaction_dir}")
     else:
         logger.info(f"Creating new gold orders_transaction table | path={gold_orders_transaction_dir}")
         (
