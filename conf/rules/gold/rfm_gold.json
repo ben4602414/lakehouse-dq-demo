@@ -1,0 +1,68 @@
+{
+  "rule_name": "rfm",
+  "rule_version": "1.0.0",
+  "layer": "gold",
+
+  "primary_key": ["user_id", "store_id"],
+
+  "not_null": [
+    "user_id",
+    "store_id",
+    "recency",
+    "frequency",
+    "monetary",
+    "first_purchase_date",
+    "last_purchase_date"
+  ],
+
+  "numeric_between": {
+    "recency": [0, 36500],
+    "frequency": [1, 1000000],
+    "monetary": [0, 100000000],
+    "total_amount_sum": [0, 100000000],
+    "final_amount_sum": [0, 100000000],
+    "discount_sum": [0, 100000000]
+  },
+
+  "row_custom": [
+    {
+      "expr": "recency >= 0",
+      "error_code": "business_rule:recency_negative"
+    },
+    {
+      "expr": "frequency >= 1",
+      "error_code": "business_rule:frequency_lt_one"
+    },
+    {
+      "expr": "monetary >= 0",
+      "error_code": "business_rule:monetary_negative"
+    },
+    {
+      "expr": "final_amount_sum <= total_amount_sum",
+      "error_code": "business_rule:final_gt_total"
+    }
+  ],
+
+  "aggregates": [
+    {
+      "metric_name": "user_store_count",
+      "expr": "count(*)"
+    },
+    {
+      "metric_name": "sum_monetary",
+      "expr": "sum(monetary)"
+    },
+    {
+      "metric_name": "sum_total_amount_sum",
+      "expr": "sum(total_amount_sum)"
+    },
+    {
+      "metric_name": "sum_final_amount_sum",
+      "expr": "sum(final_amount_sum)"
+    },
+    {
+      "metric_name": "sum_discount_sum",
+      "expr": "sum(discount_sum)"
+    }
+  ]
+}

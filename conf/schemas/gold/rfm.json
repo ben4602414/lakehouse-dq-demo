@@ -1,0 +1,27 @@
+{
+  "schema_name": "rfm",
+  "schema_version": "1.0.0",
+  "layer": "gold",
+  "fields": [
+    { "name": "user_id", "type": "string", "nullable": false, "metadata": {} },
+    { "name": "store_id", "type": "string", "nullable": false, "metadata": {} },
+
+    { "name": "recency", "type": "int", "nullable": false, "metadata": {} },
+    { "name": "frequency", "type": "int", "nullable": false, "metadata": {} },
+    { "name": "monetary", "type": "decimal(10,2)", "nullable": false, "metadata": {} },
+
+    { "name": "first_purchase_date", "type": "date", "nullable": false, "metadata": {} },
+    { "name": "last_purchase_date", "type": "date", "nullable": false, "metadata": {} },
+
+    { "name": "total_amount_sum", "type": "decimal(10,2)", "nullable": true, "metadata": {} },
+    { "name": "final_amount_sum", "type": "decimal(10,2)", "nullable": true, "metadata": {} },
+    { "name": "discount_sum", "type": "decimal(10,2)", "nullable": true, "metadata": {} },
+
+    { "name": "rfm_segment", "type": "string", "nullable": true, "metadata": {} },
+
+    { "name": "_run_id", "type": "string", "nullable": true, "metadata": {} },
+    { "name": "created_at", "type": "timestamp", "nullable": true, "metadata": {} },
+    { "name": "updated_at", "type": "timestamp", "nullable": true, "metadata": {} }
+  ],
+  "type": "struct"
+}
