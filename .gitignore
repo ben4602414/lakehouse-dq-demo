@@ -6,3 +6,4 @@ data/
 logs/
 checkpoints/
 spark-events/
+conf/env/local.yml
