@@ -6,4 +6,5 @@ data/
 logs/
 checkpoints/
 spark-events/
-conf/env/local.yml
+bi/duckdb/bi.duckdb
+bi/duckdb/runner.duckdb
