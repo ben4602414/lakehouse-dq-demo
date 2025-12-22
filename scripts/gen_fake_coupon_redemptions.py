@@ -67,7 +67,7 @@ def gen_coupon_redemptions(
     規則：
     1. 隨機抽取 M 張優惠券（M <= 優惠券總數；若 total_redemptions=None，則隨機 1..總數）
     2. 依 M/days 平均分配到每天
-    3. 每天抽 N 筆 orders，計算 amount=qty*price，redeemed_at=ts
+    3. 每天抽 N 筆 orders，計算 amount=qty*total_amount，redeemed_at=ts
     4. 依 rows 順序配發 coupon_id（與抽出的 M 張 coupon 一一對應）
     5. 與 coupons 合併，依 type/value 計算 discount_amount
     6. 依 redeemed_at 升冪排序後，redemption_id=1..M
@@ -106,8 +106,8 @@ def gen_coupon_redemptions(
             sampled = random.sample(day_orders, N)
             for row in sampled:
                 qty = _safe_int(row["qty"])
-                price = _safe_float(row["price"])
-                amount = qty * price
+                total_amount = _safe_float(row["total_amount"])
+                amount = qty * total_amount
                 picked_rows.append({
                     "order_id": row["order_id"],
                     "user_id": row["user_id"],
@@ -180,8 +180,8 @@ if __name__ == "__main__":
     out_dir = root / "data" / "raw" / "coupon_redemptions"
 
     # 指定起訖日與天數（與你產 orders 時一致）
-    start = datetime(2025, 10, 16)
-    days = 3
+    start = datetime(2025, 10, 1)
+    days = 90
 
     # 你可以指定固定要兌換的總數；若為 None 會在 1..總券數 內隨機
     gen_coupon_redemptions(
@@ -190,7 +190,7 @@ if __name__ == "__main__":
         coupons_csv=coupons_csv,
         start=start,
         days=days,
-        total_redemptions=None,  # 例如改成 500 也可以
+        total_redemptions=11000,  # 例如改成 500 也可以
         seed=42,
         out_filename="coupon_redemptions.csv",
     )
