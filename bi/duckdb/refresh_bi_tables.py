@@ -18,7 +18,7 @@ sql_dir = project_root / "sql"/ "metastore"
 
 silver_path = project_root / "data" / "silver"
 gold_path = project_root / "data" / "gold"
-
+export_path = project_root / "data" / "export"
 
 # --------------------------------------------------
 # 簡單的 ${VAR} 替換
@@ -59,6 +59,7 @@ def main() -> None:
     variables = {
         "SILVER_PATH": str(silver_path).replace("\\", "/"),
         "GOLD_PATH": str(gold_path).replace("\\", "/"),
+        "EXPORT_PATH": str(export_path).replace("\\", "/"),
     }
 
     sql_files = sorted(sql_dir.glob("*.sql"))
