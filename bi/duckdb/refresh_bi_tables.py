@@ -17,8 +17,16 @@ duckdb_path = project_root / "bi" / "duckdb" / "bi.duckdb"
 sql_dir = project_root / "sql"/ "metastore"
 
 silver_path = project_root / "data" / "silver"
+silver_dq_path = project_root / "data" / "silver" / "_dq_metrics"
+silver_quarantine_path = project_root / "data" / "silver" / "_quarantine"
+
 gold_path = project_root / "data" / "gold"
+gold_dq_path = project_root / "data" / "gold" / "_dq_metrics"
+gold_quarantine_path = project_root / "data" / "gold" / "_quarantine"
+
 export_path = project_root / "data" / "export"
+export_dq_path = project_root / "data"  / "export" / "dq"
+export_quarantine_path = project_root / "data"  / "export" / "quarantine"
 
 # --------------------------------------------------
 # 簡單的 ${VAR} 替換
@@ -58,8 +66,14 @@ def run_sql_files(con: duckdb.DuckDBPyConnection, sql_files: list[Path], variabl
 def main() -> None:
     variables = {
         "SILVER_PATH": str(silver_path).replace("\\", "/"),
+        "SILVER_DQ_PATH": str(silver_dq_path).replace("\\", "/"),
+        "SILVER_QUARANTINE_PATH": str(silver_quarantine_path).replace("\\", "/"),
         "GOLD_PATH": str(gold_path).replace("\\", "/"),
+        "GOLD_DQ_PATH": str(gold_dq_path).replace("\\", "/"),
+        "GOLD_QUARANTINE_PATH": str(gold_quarantine_path).replace("\\", "/"),
         "EXPORT_PATH": str(export_path).replace("\\", "/"),
+        "EXPORT_DQ_PATH": str(export_dq_path).replace("\\", "/"),
+        "EXPORT_QUARANTINE_PATH": str(export_quarantine_path).replace("\\", "/"),
     }
 
     sql_files = sorted(sql_dir.glob("*.sql"))
