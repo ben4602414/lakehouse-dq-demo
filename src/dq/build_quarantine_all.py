@@ -1,22 +1,15 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import List, Tuple
-import shutil
+from typing import List, Tuple, Any
+import json
 
-from pyspark.sql import DataFrame
-from pyspark.sql import functions as f
-
-from src.spark_session import get_spark
+import pandas as pd
+import numpy as np
 
 
 def parse_layer_and_table(file_path: Path) -> Tuple[str, str]:
-    """
-    Step 2:
-    parquet 檔名格式假設為: "{layer}__{table_name}.parquet"
-    例: "gold__fact_rfm.parquet" -> ("gold", "fact_rfm")
-    """
-    stem = file_path.stem  # 去掉 .parquet
+    stem = file_path.stem
     if "__" not in stem:
         raise ValueError(f"Invalid parquet file name (missing '__'): {file_path.name}")
 
@@ -30,22 +23,42 @@ def parse_layer_and_table(file_path: Path) -> Tuple[str, str]:
     return layer, table_name
 
 
-def summarize_one_quarantine_parquet(spark, file_path: Path) -> DataFrame:
+def _normalize_error_reasons(x: Any) -> str:
     """
-    Step 1~5 (Spark version):
-    - 讀 parquet
-    - 依 layer 選欄位
-    - groupBy 計數
-    - 標準化 run_id / checked_at 欄位
-    - 加回 layer / table_name 欄位
+    將 error_reasons 正規化成可 hash 的字串 key：
+    - ndarray/list/tuple/set -> JSON string（排序 + 去重，讓 key 穩定）
+    - None/NaN -> 空字串
+    - 其他 -> str(x)
     """
+    if x is None:
+        return ""
+
+    # pandas 可能會是 NaN（float）
+    try:
+        if pd.isna(x):
+            return ""
+    except Exception:
+        pass
+
+    # numpy array / list / tuple / set
+    if isinstance(x, np.ndarray):
+        x = x.tolist()
+
+    if isinstance(x, (list, tuple, set)):
+        # 轉成 list，去重並排序，避免同內容不同順序造成不同 key
+        items = [str(i) for i in x if i is not None and str(i) != ""]
+        items = sorted(set(items))
+        return json.dumps(items, ensure_ascii=False)
+
+    # 已經是字串或其他型別
+    return str(x)
+
+
+def summarize_one_quarantine_parquet(file_path: Path) -> pd.DataFrame:
     layer, table_name = parse_layer_and_table(file_path)
 
-    df = spark.read.parquet(str(file_path))
+    df = pd.read_parquet(file_path, engine="pyarrow")
 
-    # --------------------------------------------------
-    # Step 3: 依 layer 決定原始欄位名稱
-    # --------------------------------------------------
     if layer == "gold":
         src_run_id_col = "gold_run_id"
         src_checked_at_col = "gold_checked_at"
@@ -58,41 +71,31 @@ def summarize_one_quarantine_parquet(spark, file_path: Path) -> DataFrame:
     if missing:
         raise ValueError(
             f"Missing required columns in {file_path.name}: {missing}. "
-            f"Existing cols={df.columns}"
+            f"Existing cols={list(df.columns)}"
         )
 
-    # --------------------------------------------------
-    # Step 4: groupBy + record_count（先用原始欄位）
-    # --------------------------------------------------
+    # ✅ 關鍵修正：讓 error_reasons 可 groupby
+    df = df[required_cols].copy()
+    df["error_reasons"] = df["error_reasons"].map(_normalize_error_reasons)
+
     grouped = (
-        df.select(*required_cols)
-          .groupBy(*required_cols)
-          .count()
-          .withColumnRenamed("count", "record_count")
+        df.groupby(required_cols, dropna=False)
+          .size()
+          .reset_index(name="record_count")
     )
 
-    # --------------------------------------------------
-    # Step 5: 標準化欄位名稱
-    # --------------------------------------------------
-    out = (
-        grouped
-        .withColumnRenamed(src_run_id_col, "run_id")
-        .withColumnRenamed(src_checked_at_col, "checked_at")
-        .withColumn("layer", f.lit(layer))
-        .withColumn("table_name", f.lit(table_name))
+    out = grouped.rename(
+        columns={
+            src_run_id_col: "run_id",
+            src_checked_at_col: "checked_at",
+        }
     )
+    out["layer"] = layer
+    out["table_name"] = table_name
 
-    # --------------------------------------------------
-    # Step 6: 欄位順序（統一 schema，方便 union / BI）
-    # --------------------------------------------------
-    out = out.select(
-        "layer",
-        "table_name",
-        "error_reasons",
-        "run_id",
-        "checked_at",
-        "record_count",
-    )
+    out = out[
+        ["layer", "table_name", "error_reasons", "run_id", "checked_at", "record_count"]
+    ]
 
     return out
 
@@ -106,37 +109,14 @@ def build_quarantine_summary(quarantine_path: Path, output_path: Path) -> Path:
     if not parquet_files:
         raise FileNotFoundError(f"No parquet files found under: {quarantine_path}")
 
-    spark = get_spark(app_name="dq:quarantine_summary")
-
-    final_df = None
+    frames: List[pd.DataFrame] = []
     for fp in parquet_files:
-        one = summarize_one_quarantine_parquet(spark, fp)
-        final_df = one if final_df is None else final_df.unionByName(
-            one, allowMissingColumns=True
-        )
+        frames.append(summarize_one_quarantine_parquet(fp))
 
-    assert final_df is not None
-
-    # --------------------------------------------------
-    # 🚩 關鍵：寫到暫存資料夾
-    # --------------------------------------------------
-    tmp_dir = output_path / "_tmp_quarantine_all"
-    final_df.coalesce(1).write.mode("overwrite").parquet(str(tmp_dir))
-
-    # --------------------------------------------------
-    # 🚩 找出真正的 parquet 檔
-    # --------------------------------------------------
-    part_files = list(tmp_dir.glob("part-*.parquet"))
-    if len(part_files) != 1:
-        raise RuntimeError(
-            f"Expected exactly 1 parquet file in {tmp_dir}, got {len(part_files)}"
-        )
+    final_df = pd.concat(frames, ignore_index=True)
 
     final_file = output_path / "quarantine_all.parquet"
-    shutil.move(str(part_files[0]), final_file)
-
-    # 清掉 Spark 產生的資料夾
-    shutil.rmtree(tmp_dir)
+    final_df.to_parquet(final_file, index=False, engine="pyarrow")
 
     return final_file
 
