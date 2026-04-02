@@ -165,20 +165,23 @@ with job_group(spark, "write_gold_quarantine", "Write invalid gold orders_transa
 # --------------------------------------------------------
 # 10) Critical DQ 判斷（決定要不要寫入 Gold table）
 # --------------------------------------------------------
-duplicate_order_count = 0.0
+duplicate_order_count = 0
 recon_diff = dq_metrics.get("recon_diff", 0.0)
 
 for k, v in dq_metrics.items():
     if k.startswith("error_count:duplicate_pk:"):
         duplicate_order_count += v
 
+errors = []
+
 if duplicate_order_count > 0:
-    msg = f"Gold DQ Critical: duplicate_order_count={duplicate_order_count} > 0. Abort writing gold table."
-    logger.error(msg)
-    raise RuntimeError(msg)
+    errors.append(f"duplicate_order_count={duplicate_order_count} > 0")
 
 if abs(recon_diff) > 1.0:
-    msg = f"Gold DQ Critical: recon_diff={recon_diff} too large. Abort writing gold table."
+    errors.append(f"recon_diff={recon_diff} too large")
+
+if errors:
+    msg = f"Gold DQ Critical: {' | '.join(errors)}. Abort writing gold table."
     logger.error(msg)
     raise RuntimeError(msg)
 

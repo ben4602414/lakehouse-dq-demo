@@ -223,7 +223,7 @@ with job_group(spark, "write_gold_rfm_quarantine", "Write invalid RFM rows to qu
 # --------------------------------------------------------
 # 10) Critical DQ 判斷（目前僅檢查 duplicate_pk）
 # --------------------------------------------------------
-duplicate_count = 0.0
+duplicate_count = 0
 for k, v in dq_metrics.items():
     if k.startswith("error_count:duplicate_pk:"):
         duplicate_count += v
